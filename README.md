@@ -81,10 +81,10 @@ Copy the blocks in order — no camera needed. Steps 3 to 6 were run on Ubuntu 2
 
 ### 1. Prerequisites
 
-CMake 3.25 or newer, a C++20 compiler, git, zlib (for srf-engine) and libjpeg. libcamera (0.2 or newer) is optional: only the real camera (`picam_srf::device`) needs it.
+CMake 3.25 or newer, a C++20 compiler, git, zlib and zstd (for srf-engine) and libjpeg. libcamera (0.2 or newer) is optional: only the real camera (`picam_srf::device`) needs it.
 
-- **Ubuntu / Raspberry Pi OS** — the packages `build-essential`, `cmake`, `git`, `zlib1g-dev`, `libjpeg-dev`, and on the Raspberry Pi `pkg-config` and `libcamera-dev`.
-- **macOS** — the Xcode Command Line Tools, CMake and `jpeg-turbo`. Without the real camera.
+- **Ubuntu / Raspberry Pi OS** — the packages `build-essential`, `cmake`, `git`, `zlib1g-dev`, `libzstd-dev`, `libjpeg-dev`, and on the Raspberry Pi `pkg-config` and `libcamera-dev`.
+- **macOS** — the Xcode Command Line Tools, CMake, `zstd` and `jpeg-turbo`. Without the real camera.
 
 ### 2. Get the source
 
@@ -243,27 +243,21 @@ libcamera stamps every frame with the time since start-up at which it began. The
 
 ## Viewer plugins
 
-Optional panels for the [srf-viz](https://github.com/dooboostore-robotics/srf-viz) viewers — Qt, terminal and web — showing the camera's `diagnostics` status: level and message, **camera and fps, images per second of each topic**, dropped images, exposure, image age — with an on/off switch for each topic (the node's `enable_*` parameters). "no data" when nothing arrived for 3 s. They use only topics and the parameter service, never the device, so they work from a viewer on another machine.
+Optional plugins for the [srf-viz](https://github.com/dooboostore-robotics/srf-viz) viewers. They use only topics and the parameter service, never the device, so they work from a viewer on another machine. "no data" when nothing arrived for 3 s.
+
+- **Main tab** (web, Qt) — the live picture, received only while the tab is to be seen: the JPEG topic, or the raw one when only that is on. Beside it graphs of the last 10, 30 or 60 s (with a pause button): images per second taken, sent and received, image age, size of an image, and exposure when the camera tells it. When there is no picture, the tab says why and what to do.
+- **Right panel** (web, Qt) — status: level and message, camera and fps, images per second of each topic, dropped images, exposure, image age. Then the settings: the topic to read (a list of those the robot has, or type one; kept for the next time), `jpeg_quality`, and an on/off switch for each topic (the node's `enable_*` parameters).
+- **Terminal** — one screen with the same status and switches, no picture and no graphs.
 
 | Viewer | Library (`viz/`) | Register in the viewer's main | Plugin id |
 |---|---|---|---|
-| Qt | `picam_srf::viz_qt` (`viz/qt/picam_srf_qt_plugin.hpp`) | `picam_srf::viz::register_qt_plugin(registry);` | `picam` (dock "Picam") |
+| Qt | `picam_srf::viz_qt` (`viz/qt/picam_srf_qt_plugin.hpp`) | `picam_srf::viz::register_qt_plugin(registry);` | `picam` (tab and dock "Picam") |
 | Terminal | `picam_srf::viz_tui` (`viz/tui/picam_plugin.hpp`) | `registry.add("picam", [] { return std::make_unique<picam_srf::viz::PicamTuiPlugin>(); });` | `picam` (main menu, key `e` → "Picam" screen) |
-| Web | `picam_srf::viz_web` (`viz/web/picam_srf_web_plugin.hpp`) | `picam_srf::viz::register_web_plugin(registry);` | `picam` (panel "Picam") |
+| Web | `picam_srf::viz_web` (`viz/web/picam_srf_web_plugin.hpp`) | `picam_srf::viz::register_web_plugin(registry);` | `picam` (tab and panel "Picam") |
 
 Each `register_*_plugin` and `PicamTuiPlugin` take two optional names: the node's `diagnostics_name` (default `"Picam"`) and the node's own name (default `"picam"`), which the switches use.
 
-**The picture**
-
-- **Qt** — in the dock, received only while the dock is to be seen. Another topic: third argument of `register_qt_plugin`.
-- **Web** — on the **Camera** tab of [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf)'s web plugin, which shows any JPEG topic. Either tell the tab the topic:
-
-  ```cpp
-  realsense_srf::viz::register_web_plugin(registry, {.color_topic = "camera/image_raw/compressed"});
-  ```
-
-  or, when some robots of the same viewer have a RealSense, let the robot with the Raspberry Pi camera publish under the RealSense's name: `{"compressed_topic", std::string("camera/color/image_raw")}` (and give the Qt plugin the same topic).
-- **Terminal** — no picture.
+The Qt and web ones also take the JPEG topic to start with (default `"camera/image_raw/compressed"`; the raw one is the same without `/compressed`); what the user picks in the panel wins. The **Camera** tab of [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf)'s web plugin can show the same picture: give it `.color_topic = "camera/image_raw/compressed"`.
 
 Each library is built only where its srf-viz target exists (`srf_viz::qt`, `srf_viz::tui`, `srf_viz::web`). An app viewer adds `viz/` itself — adding it more than once is safe:
 

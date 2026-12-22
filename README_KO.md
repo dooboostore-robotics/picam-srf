@@ -81,10 +81,10 @@ picam_srf::PicamNode right_camera(context, std::make_unique<picam_srf::PicamDevi
 
 ### 1. 준비물
 
-CMake 3.25 이상, C++20 컴파일러, git, zlib (srf-engine 용), libjpeg. libcamera (0.2 이상) 는 선택입니다: 진짜 카메라 (`picam_srf::device`) 만 필요로 합니다.
+CMake 3.25 이상, C++20 컴파일러, git, zlib · zstd (srf-engine 용), libjpeg. libcamera (0.2 이상) 는 선택입니다: 진짜 카메라 (`picam_srf::device`) 만 필요로 합니다.
 
-- **Ubuntu / Raspberry Pi OS** — 패키지 `build-essential`, `cmake`, `git`, `zlib1g-dev`, `libjpeg-dev`, 라즈베리파이에서는 `pkg-config` 와 `libcamera-dev` 도.
-- **macOS** — Xcode Command Line Tools, CMake, `jpeg-turbo`. 진짜 카메라는 빠집니다.
+- **Ubuntu / Raspberry Pi OS** — 패키지 `build-essential`, `cmake`, `git`, `zlib1g-dev`, `libzstd-dev`, `libjpeg-dev`, 라즈베리파이에서는 `pkg-config` 와 `libcamera-dev` 도.
+- **macOS** — Xcode Command Line Tools, CMake, `zstd`, `jpeg-turbo`. 진짜 카메라는 빠집니다.
 
 ### 2. 소스 받기
 
@@ -243,27 +243,21 @@ libcamera 는 프레임마다 그 프레임이 시작한 때를 켜진 뒤로 �
 
 ## 뷰어 플러그인
 
-[srf-viz](https://github.com/dooboostore-robotics/srf-viz) 뷰어 (Qt, 터미널, 웹) 용 선택 패널로, 카메라의 `diagnostics` 상태를 보여 줍니다: 레벨과 메시지, **카메라와 fps, topic 마다 초당 장수**, 빠진 장, 노출, 영상의 나이. topic 마다 켜고 끄는 스위치도 있습니다 (node 의 `enable_*` parameter). 3초 동안 아무것도 오지 않으면 "no data" 로 표시합니다. 패널은 topic 과 parameter service 만 쓰고 장치에는 손대지 않으므로, 다른 머신의 뷰어에서도 동작합니다.
+[srf-viz](https://github.com/dooboostore-robotics/srf-viz) 뷰어용 선택 플러그인입니다. topic 과 parameter service 만 쓰고 장치에는 손대지 않으므로, 다른 머신의 뷰어에서도 동작합니다. 3초 동안 아무것도 오지 않으면 "no data" 로 표시합니다.
+
+- **메인 탭** (웹, Qt) — 실시간 영상입니다. 탭이 보이는 동안만 받습니다. JPEG topic 을 보고, 원본만 켜 두었으면 원본을 봅니다. 옆에는 최근 10 · 30 · 60 초의 그래프가 있습니다 (멈춤 단추): 찍은 · 보낸 · 받은 초당 장수, 영상의 나이, 한 장 크기, 그리고 카메라가 알려 주면 노출. 영상이 없으면 왜 없는지와 할 일을 알려 줍니다.
+- **오른쪽 패널** (웹, Qt) — 상태: 레벨과 메시지, 카메라와 fps, topic 마다 초당 장수, 빠진 장, 노출, 영상의 나이. 그 아래 설정: 읽을 topic (로봇이 내는 것 가운데 고르거나 직접 적습니다. 다음에도 남습니다), `jpeg_quality`, topic 마다 켜고 끄는 스위치 (node 의 `enable_*` parameter).
+- **터미널** — 같은 상태와 스위치가 있는 화면 하나. 영상과 그래프는 없습니다.
 
 | 뷰어 | 라이브러리 (`viz/`) | 뷰어 main 에서 등록 | Plugin id |
 |---|---|---|---|
-| Qt | `picam_srf::viz_qt` (`viz/qt/picam_srf_qt_plugin.hpp`) | `picam_srf::viz::register_qt_plugin(registry);` | `picam` (dock "Picam") |
+| Qt | `picam_srf::viz_qt` (`viz/qt/picam_srf_qt_plugin.hpp`) | `picam_srf::viz::register_qt_plugin(registry);` | `picam` (탭과 dock "Picam") |
 | 터미널 | `picam_srf::viz_tui` (`viz/tui/picam_plugin.hpp`) | `registry.add("picam", [] { return std::make_unique<picam_srf::viz::PicamTuiPlugin>(); });` | `picam` (메인 메뉴, 키 `e` → "Picam" 화면) |
-| 웹 | `picam_srf::viz_web` (`viz/web/picam_srf_web_plugin.hpp`) | `picam_srf::viz::register_web_plugin(registry);` | `picam` (panel "Picam") |
+| 웹 | `picam_srf::viz_web` (`viz/web/picam_srf_web_plugin.hpp`) | `picam_srf::viz::register_web_plugin(registry);` | `picam` (탭과 panel "Picam") |
 
 각 `register_*_plugin` 과 `PicamTuiPlugin` 은 이름 둘을 선택 인자로 받습니다: node 의 `diagnostics_name` (기본값 `"Picam"`) 과 스위치가 쓸 node 이름 (기본값 `"picam"`)입니다.
 
-**영상**
-
-- **Qt** — dock 안에 나옵니다. dock 이 보이는 동안만 받습니다. 다른 topic 이면 `register_qt_plugin` 의 셋째 인자로 줍니다.
-- **웹** — [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf) 웹 플러그인의 **Camera** 탭에 나옵니다. 그 탭은 어떤 JPEG topic 이든 보여 줍니다. 탭에 topic 을 알려 주거나:
-
-  ```cpp
-  realsense_srf::viz::register_web_plugin(registry, {.color_topic = "camera/image_raw/compressed"});
-  ```
-
-  같은 뷰어에 RealSense 를 단 로봇도 있으면, 라즈베리파이 카메라를 단 로봇이 RealSense 의 이름으로 내게 합니다: `{"compressed_topic", std::string("camera/color/image_raw")}` (Qt 플러그인에도 같은 topic 을 줍니다).
-- **터미널** — 영상은 없습니다.
+Qt 와 웹은 처음에 읽을 JPEG topic (기본값 `"camera/image_raw/compressed"`. 원본은 여기서 `/compressed` 를 뺀 것) 도 받습니다. 사용자가 패널에서 고른 것이 이깁니다. [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf) 웹 플러그인의 **Camera** 탭도 같은 영상을 보여 줄 수 있습니다: `.color_topic = "camera/image_raw/compressed"` 를 줍니다.
 
 각 라이브러리는 해당 srf-viz target (`srf_viz::qt`, `srf_viz::tui`, `srf_viz::web`) 이 있을 때만 빌드됩니다. 앱 뷰어가 직접 `viz/` 를 추가합니다 — 여러 번 추가해도 안전합니다:
 

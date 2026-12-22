@@ -18,24 +18,28 @@ std::string escape(const std::string& text) {
   return out;
 }
 
-std::string module_path(const std::string& status_name, const std::string& node) {
+std::string module_path(const std::string& status_name, const std::string& node, const std::string& image_topic) {
   std::string query;
-  if (status_name != "Picam") query = "?status=" + escape(status_name);
-  if (node != "picam") query += (query.empty() ? "?" : "&") + ("node=" + escape(node));
+  const auto add = [&query](const char* key, const std::string& value, const char* usual) {
+    if (value != usual) query += (query.empty() ? "?" : "&") + (key + ("=" + escape(value)));
+  };
+  add("status", status_name, "Picam");
+  add("node", node, "picam");
+  add("image", image_topic, "camera/image_raw/compressed");
   return "/plugins/picam.js" + query;
 }
 
 }  // namespace
 
-PicamWebPlugin::PicamWebPlugin(const std::string& status_name, const std::string& node)
-    : VizWebPlugin({"picam", "Picam", module_path(status_name, node)}) {}
+PicamWebPlugin::PicamWebPlugin(const std::string& status_name, const std::string& node, const std::string& image_topic)
+    : VizWebPlugin({"picam", "Picam", module_path(status_name, node, image_topic)}) {}
 
 void PicamWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   host.add_www(PICAM_SRF_VIZ_WEB_WWW);
 }
 
-void register_web_plugin(srf_viz::web::VizWebPluginRegistry& registry, std::string status_name, std::string node) {
-  registry.add("picam", [status_name, node] { return std::make_unique<PicamWebPlugin>(status_name, node); });
+void register_web_plugin(srf_viz::web::VizWebPluginRegistry& registry, std::string status_name, std::string node, std::string image_topic) {
+  registry.add("picam", [status_name, node, image_topic] { return std::make_unique<PicamWebPlugin>(status_name, node, image_topic); });
 }
 
 }  // namespace picam_srf::viz

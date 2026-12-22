@@ -2,6 +2,7 @@
 #include <chrono>
 #include <thread>
 
+#include "core/picam_report.hpp"
 #include "tui/picam_plugin.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs.hpp"
@@ -41,7 +42,7 @@ SRF_TEST(picam_screen_shows_camera_values) {
     drive.draw();
   }
   CHECK(drive.shows("Picam  check the ribbon cable"));
-  CHECK(drive.shows("카메라       imx219 640x480 · 15.0 fps"));
+  CHECK(drive.shows("카메라       ·") && drive.shows("15.0 fps  imx219 640x480"));  // 물결 · 값 · 어느 카메라
   CHECK(drive.shows("보내는 장수  JPEG 14.9 장/s"));
   CHECK(drive.shows("빠진 장      2 · 늦어 버린 장 1"));
   CHECK(drive.shows("노출         8.3 ms · 게인 2.0"));
@@ -77,4 +78,20 @@ SRF_TEST(picam_screen_switches_a_topic_through_the_node_parameter) {
   };
   press_until("off", "원본 — ○ 꺼짐", true);
   press_until("15.0", "원본 — ● 켜짐", false);
+}
+
+SRF_TEST(picam_tab_says_why_there_is_nothing_to_see) {
+  using picam_srf::viz::trouble;
+  const auto has = [](const std::string& text, const char* what) { return text.find(what) != std::string::npos; };
+  CHECK(has(trouble(std::nullopt, "Picam", "picam"), "picam 노드가 켜져 있는지"));
+  msgs::DiagnosticStatus status;
+  status.level = 2;
+  status.message = "plug it in";
+  status.values = {{"connected", "false"}};
+  CHECK(has(trouble(status, "Picam", "picam"), "연결 안 됨 — plug it in"));
+  status.values = {{"connected", "true"}, {"compressed_rate", "off"}, {"raw_rate", "off"}};
+  CHECK(has(trouble(status, "Picam", "picam"), "jpeg 단추로 켠다"));
+  status.level = 0;
+  status.values[2].value = "15.0";
+  CHECK(trouble(status, "Picam", "picam").empty());
 }

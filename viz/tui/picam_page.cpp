@@ -40,7 +40,7 @@ void PicamPage::enable(const std::string& parameter, const std::string& label, b
 srf_viz::tui::Lines PicamPage::center_lines() {
   const auto status = status_.current();
   if (!status) return {{status_.name() + ": 데이터 없음 (3 초 동안 diagnostics 에 없다)", srf_viz::core::Tone::Dim}};
-  return PicamReport(*status).lines();
+  return PicamReport(*status, status_.history("camera_fps")).lines();
 }
 
 }  // namespace picam_srf::viz

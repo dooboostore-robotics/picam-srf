@@ -18,7 +18,7 @@ if(TARGET srf_viz::qt AND NOT TARGET picam_srf_viz_qt)
   add_library(picam_srf::viz_qt ALIAS picam_srf_viz_qt)
   set_target_properties(picam_srf_viz_qt PROPERTIES AUTOMOC ON)
   target_include_directories(picam_srf_viz_qt PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/qt)
-  target_link_libraries(picam_srf_viz_qt PUBLIC srf_viz::qt)
+  target_link_libraries(picam_srf_viz_qt PUBLIC picam_srf::viz_core srf_viz::qt)
 endif()
 
 if(TARGET srf_viz::web AND NOT TARGET picam_srf_viz_web)

@@ -29,7 +29,7 @@ cd picam-srf
 
 ## Building and running the tests
 
-Requirements: CMake ≥ 3.25, a C++20 compiler (GCC 12+ / Clang 15+), Ninja (optional), zlib (for srf-engine), libjpeg, Linux or macOS. libcamera is optional.
+Requirements: CMake ≥ 3.25, a C++20 compiler (GCC 12+ / Clang 15+), Ninja (optional), zlib and zstd (for srf-engine), libjpeg, Linux or macOS. libcamera is optional.
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo

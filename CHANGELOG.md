@@ -11,10 +11,11 @@ Not yet tried with a real Raspberry Pi: tested against a stand-in camera and lib
 
 ### Added
 
+- Viewers (web, Qt): a main tab "Picam" with the live picture and graphs of images per second, image age, size of an image and exposure. The right panel keeps status and settings, now with `jpeg_quality` and the topic to read; the picture is no longer in the Qt dock.
 - `picam_srf::PicamNode`: publishes the pictures of a Raspberry Pi camera as JPEG (`camera/image_raw/compressed`) and, when enabled, uncompressed (`camera/image_raw`), stamped with the sensor's time, and its health on `diagnostics`. Each topic can be switched at run time (`enable_*` through `<node>/set_parameters`); what is off is not encoded. Opens the camera again when it stops. Publishes no TF, and no `camera_info`: srf-engine has no `CameraInfo` message.
 - `picam_srf::PicamDevice`: the camera through libcamera, built only when libcamera is found. Picks the sensor mode that sees the whole picture. Several cameras in one program.
 - `picam_srf::PicamCamera`: the device interface, for stand-ins.
 - `picam_srf::sim::SimulatedPicam` (`sim/`): a camera for srf-simulator with the field of view of Camera Module 1, 2, 3, 3 Wide or HQ.
-- Viewer plugins for srf-viz (`viz/`): Qt `picam_srf::viz_qt` (with the picture), terminal `picam_srf::viz_tui` and web `picam_srf::viz_web` (`plugins/picam.js`; the picture is on realsense-srf's Camera tab) — the state of the camera and a switch per topic; built only where the srf-viz targets exist.
+- Viewer plugins for srf-viz (`viz/`): Qt `picam_srf::viz_qt`, terminal `picam_srf::viz_tui` and web `picam_srf::viz_web` (`plugins/picam.js`) — the state of the camera and a switch per topic; built only where the srf-viz targets exist.
 - One-step build: when srf-engine is not next to the repo, CMake fetches it from GitHub (`SRF_ENGINE_GIT_TAG`, default `main`).
 - Tests: `picam_srf_tests` (sensor mode, time stamp, JPEG, node on a stand-in camera), `picam_srf_sim_tests`, `picam_srf_viz_tests`.
