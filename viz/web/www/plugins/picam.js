@@ -104,7 +104,7 @@ export function init(host) {
   const receive = () => {
     const on = (key) => !['off', '-'].includes(get(key));
     const wanted = !view.panel.classList.contains('active') || !fresh() ? null : on('compressed_rate') ? 'compressed' : on('raw_rate') ? 'raw' : null;
-    if (wanted) {  // the Camera tab (realsense_srf) unsubscribes what it does not show itself: say again what this tab needs
+    if (wanted) {  // the RealSense Camera tab (realsense_srf) unsubscribes what it does not show itself: say again what this tab needs
       if (wanted !== receiving || performance.now() - imageAt > 2000) {
         const app = host.robots().find((robot) => robot.origin === host.focusRobot())?.name;
         host.rpc('topic/subscribe', { name: topics[wanted], ...(app && { app }) }).catch(() => {});

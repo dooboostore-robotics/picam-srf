@@ -257,7 +257,7 @@ Optional plugins for the [srf-viz](https://github.com/dooboostore-robotics/srf-v
 
 Each `register_*_plugin` and `PicamTuiPlugin` take two optional names: the node's `diagnostics_name` (default `"Picam"`) and the node's own name (default `"picam"`), which the switches use.
 
-The Qt and web ones also take the JPEG topic to start with (default `"camera/image_raw/compressed"`; the raw one is the same without `/compressed`); what the user picks in the panel wins. The **Camera** tab of [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf)'s web plugin can show the same picture: give it `.color_topic = "camera/image_raw/compressed"`.
+The Qt and web ones also take the JPEG topic to start with (default `"camera/image_raw/compressed"`; the raw one is the same without `/compressed`); what the user picks in the panel wins. The **RealSense Camera** tab of [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf)'s web plugin can show the same picture: give it `.color_topic = "camera/image_raw/compressed"`.
 
 Each library is built only where its srf-viz target exists (`srf_viz::qt`, `srf_viz::tui`, `srf_viz::web`). An app viewer adds `viz/` itself — adding it more than once is safe:
 

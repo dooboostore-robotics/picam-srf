@@ -257,7 +257,7 @@ libcamera 는 프레임마다 그 프레임이 시작한 때를 켜진 뒤로 �
 
 각 `register_*_plugin` 과 `PicamTuiPlugin` 은 이름 둘을 선택 인자로 받습니다: node 의 `diagnostics_name` (기본값 `"Picam"`) 과 스위치가 쓸 node 이름 (기본값 `"picam"`)입니다.
 
-Qt 와 웹은 처음에 읽을 JPEG topic (기본값 `"camera/image_raw/compressed"`. 원본은 여기서 `/compressed` 를 뺀 것) 도 받습니다. 사용자가 패널에서 고른 것이 이깁니다. [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf) 웹 플러그인의 **Camera** 탭도 같은 영상을 보여 줄 수 있습니다: `.color_topic = "camera/image_raw/compressed"` 를 줍니다.
+Qt 와 웹은 처음에 읽을 JPEG topic (기본값 `"camera/image_raw/compressed"`. 원본은 여기서 `/compressed` 를 뺀 것) 도 받습니다. 사용자가 패널에서 고른 것이 이깁니다. [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf) 웹 플러그인의 **RealSense Camera** 탭도 같은 영상을 보여 줄 수 있습니다: `.color_topic = "camera/image_raw/compressed"` 를 줍니다.
 
 각 라이브러리는 해당 srf-viz target (`srf_viz::qt`, `srf_viz::tui`, `srf_viz::web`) 이 있을 때만 빌드됩니다. 앱 뷰어가 직접 `viz/` 를 추가합니다 — 여러 번 추가해도 안전합니다:
 
