@@ -85,6 +85,7 @@ Please do **not** report security vulnerabilities in public issues — see [SECU
 ## Documentation
 
 [`README.md`](README.md) — layers, topics and parameters.
+[`docs/architecture.md`](docs/architecture.md) — parts, threads, the way of a frame, what happens when the pictures stop.
 
 ## License
 

@@ -52,11 +52,11 @@ void SimulatedPicam::attach(srf_simulator::mounts::CameraMount& mount, const sre
   mount_ = &mount;
   scene_ = scene;
   world_ = world;
-  mount.set_camera_callback([this](double time) { take(time); });
+  mount.set_camera_callback(this, [this](double time) { take(time); });
 }
 
 void SimulatedPicam::detach() {
-  if (mount_ != nullptr) mount_->set_camera_callback({});
+  if (mount_ != nullptr) mount_->set_camera_callback(this, {});
   mount_ = nullptr;
 }
 

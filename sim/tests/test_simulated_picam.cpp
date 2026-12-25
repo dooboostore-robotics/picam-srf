@@ -38,7 +38,7 @@ const std::string kUrdf = R"(<robot name="r"><link name="base_footprint"/><link 
 struct Mount final : srf_simulator::mounts::CameraMount {
   std::function<void(double)> callback;
   msgs::Pose2D pose;
-  void set_camera_callback(std::function<void(double)> f) override { callback = std::move(f); }
+  void set_camera_callback(const void*, std::function<void(double)> f) override { callback = std::move(f); }
   msgs::Pose2D base_pose() const override { return pose; }
   std::map<std::string, double> joint_positions() const override { return {}; }
 };

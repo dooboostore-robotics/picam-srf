@@ -12,7 +12,7 @@ Not yet tried with a real Raspberry Pi: tested against a stand-in camera and lib
 ### Added
 
 - Viewers (web, Qt): a main tab "Picam" with the live picture and graphs of images per second, image age, size of an image and exposure. The right panel keeps status and settings, now with `jpeg_quality` and the topic to read; the picture is no longer in the Qt dock.
-- `picam_srf::PicamNode`: publishes the pictures of a Raspberry Pi camera as JPEG (`camera/image_raw/compressed`) and, when enabled, uncompressed (`camera/image_raw`), stamped with the sensor's time, and its health on `diagnostics`. Each topic can be switched at run time (`enable_*` through `<node>/set_parameters`); what is off is not encoded. Opens the camera again when it stops. Publishes no TF, and no `camera_info`: srf-engine has no `CameraInfo` message.
+- `picam_srf::PicamNode`: publishes the pictures of a Raspberry Pi camera as JPEG (`camera/image_raw/compressed`) and, when enabled, uncompressed (`camera/image_raw`), stamped with the sensor's time, and its health on `diagnostics`. Each topic can be switched at run time (`enable_*` through `<node>/set_parameters`); what is off is not encoded. Opens the camera again when it stops. Publishes no TF, and no `camera_info`: the driver has no calibration of the lens.
 - `picam_srf::PicamDevice`: the camera through libcamera, built only when libcamera is found. Picks the sensor mode that sees the whole picture. Several cameras in one program.
 - `picam_srf::PicamCamera`: the device interface, for stand-ins.
 - `picam_srf::sim::SimulatedPicam` (`sim/`): a camera for srf-simulator with the field of view of Camera Module 1, 2, 3, 3 Wide or HQ.

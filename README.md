@@ -2,6 +2,42 @@ English · [한국어](README_KO.md)
 
 # picam-srf
 
+**Plug in the camera. Get pictures.** The driver for Raspberry Pi camera modules. JPEG small enough for Wi-Fi, stamped with the moment the sensor took it. [See it on the site](https://dooboostore-robotics.github.io/package/picam-srf).
+
+![Picture of a room from a camera near the floor](docs/images/front/hero.jpg)
+
+*What a simulated camera on the front of a robot sees. Simulation; not tried on a real Raspberry Pi yet.*
+
+| No ROS 2, no OpenCV | Only what is watched | It says what is wrong |
+|---|---|---|
+| It reads the camera through libcamera and creates one node: `PicamNode`. | JPEG and raw pictures are separate topics. Switch them on and off while it runs. | A silent camera is opened again, and `diagnostics` tells why. |
+
+## Try it: without a camera
+
+The tests put a stand-in in the place of the camera and run the real node on it:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 4
+SRF_TEST_FILTER=picam_node ./build/picam_srf_tests
+```
+
+```text
+running 14 tests
+[ OK ] picam_node_publishes_jpeg_and_nothing_else_by_default
+[ OK ] picam_node_stamps_with_the_time_of_the_sensor
+[ OK ] picam_node_switches_topics_while_it_runs
+[ OK ] picam_node_drops_late_images
+[ OK ] picam_node_says_what_is_wrong_and_tries_again
+[ OK ] picam_node_opens_a_silent_camera_again
+[ OK ] picam_node_camera_name_prefixes_topics_and_frame
+[ OK ] picam_node_ends_quickly
+all tests passed (8 ran)
+```
+
+[Getting started](#getting-started) lists what to install first. For the camera itself see [On the Raspberry Pi](#on-the-raspberry-pi).
+
+## What is inside
+
 Raspberry Pi camera driver for [srf](https://github.com/dooboostore-robotics/srf), the ROS 2–style C++ robotics framework: connect a camera module to the camera port (CSI) and its pictures arrive as srf topics — JPEG, small enough for Wi-Fi, stamped with the moment the sensor took them. It reads the camera through [libcamera](https://libcamera.org); you need neither ROS 2 nor OpenCV.
 
 **Not yet tried with a real Raspberry Pi.** See [What was checked](#what-was-checked).
@@ -36,6 +72,20 @@ USB cameras are not supported.
 
 The interface, node and helpers build without libcamera, so they build and test on any computer; only `PicamDevice` needs it.
 
+## Flow
+
+```mermaid
+flowchart LR
+    C["camera module<br/>CSI"] --> L["libcamera<br/>size, RGB"]
+    L --> D["PicamDevice<br/>newest frame"]
+    D --> N["PicamNode<br/>JPEG"]
+    S["simulator"] -.-> N
+    N -->|image_raw/compressed<br/>image_raw| V["viewer<br/>detector"]
+    N -->|diagnostics| H["status panel"]
+```
+
+Parts, threads, the way of a frame and what happens when the pictures stop: [architecture](docs/architecture.md). What was checked and what is not measured yet: [What was checked](#what-was-checked), [Measured](#measured).
+
 ## On the Raspberry Pi
 
 1. Switch it off, put the ribbon cable into the port labelled **CSI** or **CAM** (not DSI), contacts the right way round, and start it again.
@@ -53,7 +103,7 @@ The interface, node and helpers build without libcamera, so they build and test 
 |---|---|---|
 | `camera/image_raw/compressed` | `Image`, encoding `jpeg` | `enable_compressed` (**on** by default) |
 | `camera/image_raw` | `Image`, encoding `rgb8` | `enable_raw` (off by default: 640×480 at 15 fps is 14 MB/s, too much for Wi-Fi) |
-| `camera/camera_info` | — | not supported: srf-engine has no `CameraInfo` message yet |
+| `camera/camera_info` | — | not published: the driver has no calibration of the lens |
 | `diagnostics` | `DiagnosticArray` | once a second |
 
 Both images carry the frame `camera_optical_frame` and the time the sensor took them. `rgb8` rows can end in padding: use `step`.
@@ -65,6 +115,9 @@ Both images carry the frame `camera_optical_frame` and the time the sensor took 
 A Raspberry Pi 5 has two camera ports. Create a device and a node for each:
 
 ```cpp
+#include "picam_srf/nodes/picam_node.hpp"
+#include "picam_srf/picam_device.hpp"
+
 picam_srf::PicamDevice::Options left, right;
 right.camera = "1";
 picam_srf::PicamNode left_camera(context, std::make_unique<picam_srf::PicamDevice>(left), "picam_left",
@@ -81,10 +134,10 @@ Copy the blocks in order — no camera needed. Steps 3 to 6 were run on Ubuntu 2
 
 ### 1. Prerequisites
 
-CMake 3.25 or newer, a C++20 compiler, git, zlib and zstd (for srf-engine) and libjpeg. libcamera (0.2 or newer) is optional: only the real camera (`picam_srf::device`) needs it.
+CMake 3.25 or newer, a C++20 compiler, git, zlib, zstd and libsodium (for srf-engine) and libjpeg. libcamera (0.2 or newer) is optional: only the real camera (`picam_srf::device`) needs it.
 
-- **Ubuntu / Raspberry Pi OS** — the packages `build-essential`, `cmake`, `git`, `zlib1g-dev`, `libzstd-dev`, `libjpeg-dev`, and on the Raspberry Pi `pkg-config` and `libcamera-dev`.
-- **macOS** — the Xcode Command Line Tools, CMake, `zstd` and `jpeg-turbo`. Without the real camera.
+- **Ubuntu / Raspberry Pi OS** — the packages `build-essential`, `cmake`, `git`, `zlib1g-dev`, `libzstd-dev`, `libsodium-dev`, `libjpeg-dev`, and on the Raspberry Pi `pkg-config` and `libcamera-dev`.
+- **macOS** — the Xcode Command Line Tools, CMake, `zstd`, `libsodium` and `jpeg-turbo`. Without the real camera.
 
 ### 2. Get the source
 
@@ -153,13 +206,13 @@ The node says what is wrong in the log and on `diagnostics` (and so in the viewe
 
 | Message | What to do |
 |---|---|
-| `no camera found - …` | Follow [On the Raspberry Pi](#on-the-raspberry-pi) from step 1. The camera is looked for at start-up, so a cable put in later needs a restart. |
+| `no camera found - …` | Follow [On the Raspberry Pi](#on-the-raspberry-pi) from step 1. The node looks again every 3 s, but the Raspberry Pi itself finds a camera only while it starts up: after putting the cable in, restart it. |
 | `camera '1' not found - there is …` | Set `camera` to one of the listed numbers or ids. |
 | `the camera is in use by another program - …` | Stop the other one (`rpicam-…`, a ROS camera node, a second robot program). |
 | `… is not a Raspberry Pi camera module on the camera port` | libcamera found another camera, for example a USB one. Choose the right one with `camera`. |
 | `… cannot deliver RGB images of …` | Choose another `width` and `height`. |
 | `no memory for the images - …` | Choose a smaller size. |
-| `the camera sends no images - …` | The cable is loose or damaged. The node opens the camera again every few seconds. |
+| `the camera sends no images - …` | The cable is loose or damaged. The node opens the camera again every 3 s. |
 | `images older than 0.5 s are dropped (late_frames) - …` | The computer cannot keep up: choose a smaller size or `fps`. |
 | `connected, everything is off` | Not a fault: both topics are switched off in the node. |
 
@@ -207,6 +260,11 @@ The node publishes its health on `diagnostics` once a second: connected, camera 
 
 The node publishes **no TF**: the robot's URDF says where `camera_optical_frame` is.
 
+| CMake option | Default | Meaning |
+|---|---|---|
+| `PICAM_SRF_BUILD_DEVICE` | `ON` | Build `picam_srf::device` when libcamera (0.2 or newer) is found through pkg-config |
+| `PICAM_SRF_BUILD_TESTS` | `ON` when top-level | Build the unit tests |
+
 ### Why 640×480 at 15 fps
 
 - 640×480 is what TurtleBot3 starts this camera with, and 15 fps and JPEG quality 70 are realsense-srf's defaults: two cameras on a robot behave alike.
@@ -242,6 +300,10 @@ libcamera stamps every frame with the time since start-up at which it began. The
 - Without `CameraInfo` a consumer has to know the lens itself, for example from the fields of view above.
 
 ## Viewer plugins
+
+![Picam tab of the web viewer: the simulated camera picture, graphs of images per second, image age and size, and the status panel](docs/images/picam-view.jpg)
+
+*The web plugin with the simulated camera, in the multi-control-ws simulator (640×480 at 30 fps).*
 
 Optional plugins for the [srf-viz](https://github.com/dooboostore-robotics/srf-viz) viewers. They use only topics and the parameter service, never the device, so they work from a viewer on another machine. "no data" when nothing arrived for 3 s.
 
@@ -315,6 +377,10 @@ Published angles, not calibrations of real units. The vertical angle follows fro
 | Compiled only | `PicamDevice` as it is, against libcamera 0.2.0 (Ubuntu 24.04) and 0.7.0 (Ubuntu 26.04), x86-64 |
 | From documents only | everything about a real Raspberry Pi: sensor modes, colors (red and blue not swapped), exposure, processor load, two cameras at once |
 
+## Measured
+
+Not measured yet: processor load, latency and the frame rate reached, on any Raspberry Pi.
+
 ## Layout
 
 ```
@@ -322,7 +388,8 @@ include/picam_srf/  picam_camera.hpp  picam_device.hpp  frame_encode.hpp  captur
 src/                the same
 tests/              test_capture_math.cpp  test_frame_encode.cpp  test_picam_node.cpp  fake_picam.hpp  test_images.hpp
 sim/                simulated camera for srf-simulator — see "Simulator"
-viz/                viewer plugins: core/ qt/ tui/ web/ (+ web/www/plugins/picam.js) — see "Viewer plugins"
+docs/               architecture.md
+viz/                viewer plugins: core/ qt/ tui/ web/ tests/ (+ web/www/plugins/picam.js) — see "Viewer plugins"
 ```
 
 ## License
