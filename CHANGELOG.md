@@ -11,7 +11,7 @@ Not yet tried with a real Raspberry Pi: tested against a stand-in camera and lib
 
 ### Changed
 
-- The text of the viewer plugins is English in the source and shown in the language of the viewer (Korean: `lang/ko.json`; see "Texts in other languages" of srf-engine).
+- The texts of the viewer plugins are in `artifacts/lang/`, one file per language, and shown in the language of the viewer (see "Texts in other languages" of srf-engine).
 
 ### Added
 

@@ -43,18 +43,18 @@ export function init(host) {
     const r = await host.rpc('params/set', { node: NODE, parameters: { [parameter]: value } })
       .catch((error) => ({ results: [{ successful: false, reason: error.message }] }));
     const result = (r.results || [])[0] || {};
-    host.toast?.(`${label}: ${result.successful ? said : result.reason || tr('failed')}`);
+    host.toast?.(`${label}: ${result.successful ? said : result.reason || tr('picam-srf.picam.failed_2')}`);
     return !!result.successful;
   };
 
   // ---- right panel: status, then the settings ----
   const body = host.addPanel('Picam');
-  const status = row(body, tr('status'));
-  const camera = row(body, tr('camera'));
+  const status = row(body, tr('picam-srf.picam.status'));
+  const camera = row(body, tr('picam-srf.common.camera'));
   const rates = STREAMS.map(([, , label]) => row(body, label));
-  const dropped = row(body, tr('dropped'));
-  const exposure = row(body, tr('exposure'));
-  const age = row(body, tr('image age'));
+  const dropped = row(body, tr('picam-srf.common.dropped'));
+  const exposure = row(body, tr('picam-srf.common.exposure'));
+  const age = row(body, tr('picam-srf.common.image_age'));
   for (const node of [camera, ...rates]) node.style.fontWeight = '600';
   const ask = numberDialog(body);
   const buttons = buttonRow(body);
@@ -62,17 +62,17 @@ export function init(host) {
     const b = button(buttons, label, async () => {
       const next = get(key) === 'off';
       b.disabled = true;
-      await set(param, next, label, next ? tr('on') : tr('off'));
+      await set(param, next, label, next ? tr('picam-srf.picam.on') : tr('picam-srf.picam.off'));
       b.disabled = false;
     });
-    b.title = tr('%s parameter %s', NODE, param);
+    b.title = tr('picam-srf.picam.parameter_2', NODE, param);
     return b;
   });
-  button(buttons, tr('jpeg quality'), async () => {
+  button(buttons, tr('picam-srf.picam.jpeg_quality'), async () => {
     const now = await host.getParameters(NODE, ['jpeg_quality']).catch(() => null);
     const value = await ask('jpeg_quality (1 – 100)', now?.values?.jpeg_quality ?? '-');
-    if (value !== null) await set('jpeg_quality', Math.round(value), tr('jpeg quality'), String(Math.round(value)));
-  }).title = tr('%s parameter %s', NODE, 'jpeg_quality');
+    if (value !== null) await set('jpeg_quality', Math.round(value), tr('picam-srf.picam.jpeg_quality'), String(Math.round(value)));
+  }).title = tr('picam-srf.picam.parameter_2', NODE, 'jpeg_quality');
 
   // ---- main tab: the picture and the graphs ----
   if (!document.getElementById('picam-style')) {
@@ -91,10 +91,10 @@ export function init(host) {
   graphs.append(chart);
   bar.append(element('span', 'title', 'Picam'), now, chart.controls);
   const cells = {
-    fps: chart.cell({ title: tr('images per second'), unit: 'fps', lines: [{ name: tr('camera'), color: '#cdd6e4' }, { name: tr('sent'), color: '#f0b35a' }, { name: tr('received here'), color: '#2fa8b5' }], gap: 3, minRange: 10, floor: 0, digits: 1 }),
-    age: chart.cell({ title: tr('image age (on the robot)'), unit: 'ms', lines: [{ name: '', color: '#cdd6e4' }], gap: 3, minRange: 50, floor: 0, digits: 0 }),
-    size: chart.cell({ title: tr('size of one image'), unit: 'KB', lines: [{ name: '', color: '#cdd6e4' }], gap: 1, minRange: 10, floor: 0, digits: 1 }),
-    exposure: chart.cell({ title: tr('exposure'), unit: 'ms', lines: [{ name: '', color: '#cdd6e4' }], gap: 3, minRange: 5, floor: 0, digits: 1, optional: true }),
+    fps: chart.cell({ title: tr('picam-srf.picam.images_per_second'), unit: 'fps', lines: [{ name: tr('picam-srf.common.camera'), color: '#cdd6e4' }, { name: tr('picam-srf.common.sent'), color: '#f0b35a' }, { name: tr('picam-srf.picam.received_here'), color: '#2fa8b5' }], gap: 3, minRange: 10, floor: 0, digits: 1 }),
+    age: chart.cell({ title: tr('picam-srf.picam.image_age_on_the_robot'), unit: 'ms', lines: [{ name: '', color: '#cdd6e4' }], gap: 3, minRange: 50, floor: 0, digits: 0 }),
+    size: chart.cell({ title: tr('picam-srf.picam.size_of_one_image'), unit: 'KB', lines: [{ name: '', color: '#cdd6e4' }], gap: 1, minRange: 10, floor: 0, digits: 1 }),
+    exposure: chart.cell({ title: tr('picam-srf.common.exposure'), unit: 'ms', lines: [{ name: '', color: '#cdd6e4' }], gap: 3, minRange: 5, floor: 0, digits: 1, optional: true }),
   };
 
   // Pictures are heavy on Wi-Fi: received only while this tab is to be seen, the jpeg first
@@ -152,19 +152,19 @@ export function init(host) {
     });
   };
   const picker = document.createElement('srf-topic-picker');
-  picker.start(host, { label: tr('image topic'), type: 'sensor_msgs/Image', kind: KIND_IMAGE, topic: IMAGE_TOPIC, key: 'picam.image', qos: 'sensor',
+  picker.start(host, { label: tr('picam-srf.picam.image_topic'), type: 'sensor_msgs/Image', kind: KIND_IMAGE, topic: IMAGE_TOPIC, key: 'picam.image', qos: 'sensor',
     onChange: (topic) => { chart.clear(); listen(topic); } });
   buttons.before(picker);
   listen(picker.topic);
 
   // Why there is no picture, and what to do about it ('' = all is well)
   const trouble = () => {
-    if (!fresh()) return tr('%s sends no values. Check that the node %s runs on the chosen robot', NAME, NODE);
-    if (get('connected') !== 'true') return tr('%s is not connected: %s', NAME, latest.message);
-    if (STREAMS.every(([key]) => get(key) === 'off')) return tr('The picture is off. Turn it on with the jpeg button in the Picam panel on the right');
+    if (!fresh()) return tr('picam-srf.common.sends_no_values_check_that', NAME, NODE);
+    if (get('connected') !== 'true') return tr('picam-srf.common.is_not_connected', NAME, latest.message);
+    if (STREAMS.every(([key]) => get(key) === 'off')) return tr('picam-srf.common.the_picture_is_off_turn');
     if (performance.now() - imageAt <= NO_DATA) return '';
-    if (picker.available === false && receiving === 'compressed') return tr('Nobody publishes %s now. Choose another topic in the %s panel on the right', picker.topic, 'Picam');
-    return latest.level > 0 ? latest.message : tr('waiting for a picture');
+    if (picker.available === false && receiving === 'compressed') return tr('picam-srf.picam.nobody_publishes_now_choose_another', picker.topic, 'Picam');
+    return latest.level > 0 ? latest.message : tr('picam-srf.picam.waiting_for_a_picture');
   };
   const show = () => {
     receive();
@@ -173,7 +173,7 @@ export function init(host) {
     if (empty.textContent !== reason) empty.textContent = reason;
     canvas.hidden = !!reason;
     if (!fresh()) {
-      setLevel(status, tr('no data (%s)', NAME));
+      setLevel(status, tr('picam-srf.picam.no_data_2', NAME));
       for (const node of [camera, ...rates, dropped, exposure, age]) setLevel(node, '-');
       now.textContent = '';
       return;
@@ -181,13 +181,13 @@ export function init(host) {
     setLevel(status, latest.message || '-', LEVELS[Math.min(latest.level, 2)]);
     STREAMS.forEach(([key, , label], i) => {
       const off = get(key) === 'off';
-      setLevel(rates[i], off ? tr('off') : `${get(key)} Hz`);
-      toggles[i].textContent = off ? tr('%s on', label) : tr('%s off', label);
+      setLevel(rates[i], off ? tr('picam-srf.picam.off') : `${get(key)} Hz`);
+      toggles[i].textContent = off ? tr('picam-srf.picam.on_3', label) : tr('picam-srf.picam.off_3', label);
     });
     setLevel(camera, `${get('camera')} · ${get('camera_fps')} fps`);
-    setLevel(dropped, tr('%s · late %s', get('dropped_frames'), get('late_frames')));
-    setLevel(exposure, tr('%s ms · gain %s', get('exposure_ms'), get('analogue_gain')));
-    setLevel(age, tr('%s s · connected %s', get('image_age'), get('connected')));
+    setLevel(dropped, tr('picam-srf.common.late', get('dropped_frames'), get('late_frames')));
+    setLevel(exposure, tr('picam-srf.common.ms_gain', get('exposure_ms'), get('analogue_gain')));
+    setLevel(age, tr('picam-srf.common.s_connected', get('image_age'), get('connected')));
     now.textContent = [latest.message, reason ? '' : size, receiving === 'raw' ? 'raw' : ''].filter(Boolean).join(' · ');
   };
   host.onTopic('diagnostics', (message) => {
