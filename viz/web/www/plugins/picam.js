@@ -4,7 +4,7 @@
 //   Right panel "Picam": status, message, camera, rates, dropped images, exposure, the topic to read, then jpeg_quality and one on/off button per topic
 //     (the node's enable_* parameters through params/set; the state comes back in the same status).
 // Module URL options: ?status=<diagnostics name> · ?node=<PicamNode> · ?image=<jpeg topic> (the raw one: without /compressed)
-import { tr } from '../i18n.js';
+import { say, t, tr } from '../i18n.js';
 import { button, buttonRow, element, numberDialog, row, setLevel } from './util.js';
 
 const params = new URL(import.meta.url).searchParams;
@@ -43,18 +43,18 @@ export function init(host) {
     const r = await host.rpc('params/set', { node: NODE, parameters: { [parameter]: value } })
       .catch((error) => ({ results: [{ successful: false, reason: error.message }] }));
     const result = (r.results || [])[0] || {};
-    host.toast?.(`${label}: ${result.successful ? said : result.reason || tr('picam-srf.picam.failed_2')}`);
+    host.toast?.(t((tr) => `${tr(label)}: ${result.successful ? tr(said) : result.reason || tr('picam-srf.picam.failed_2')}`));
     return !!result.successful;
   };
 
   // ---- right panel: status, then the settings ----
   const body = host.addPanel('Picam');
-  const status = row(body, tr('picam-srf.picam.status'));
-  const camera = row(body, tr('picam-srf.common.camera'));
+  const status = row(body, t('picam-srf.picam.status'));
+  const camera = row(body, t('picam-srf.common.camera'));
   const rates = STREAMS.map(([, , label]) => row(body, label));
-  const dropped = row(body, tr('picam-srf.common.dropped'));
-  const exposure = row(body, tr('picam-srf.common.exposure'));
-  const age = row(body, tr('picam-srf.common.image_age'));
+  const dropped = row(body, t('picam-srf.common.dropped'));
+  const exposure = row(body, t('picam-srf.common.exposure'));
+  const age = row(body, t('picam-srf.common.image_age'));
   for (const node of [camera, ...rates]) node.style.fontWeight = '600';
   const ask = numberDialog(body);
   const buttons = buttonRow(body);
@@ -62,17 +62,17 @@ export function init(host) {
     const b = button(buttons, label, async () => {
       const next = get(key) === 'off';
       b.disabled = true;
-      await set(param, next, label, next ? tr('picam-srf.picam.on') : tr('picam-srf.picam.off'));
+      await set(param, next, label, next ? t('picam-srf.picam.on') : t('picam-srf.picam.off'));
       b.disabled = false;
     });
-    b.title = tr('picam-srf.picam.parameter_2', NODE, param);
+    say(b, t('picam-srf.picam.parameter_2', NODE, param), 'title');
     return b;
   });
-  button(buttons, tr('picam-srf.picam.jpeg_quality'), async () => {
+  say(button(buttons, t('picam-srf.picam.jpeg_quality'), async () => {
     const now = await host.getParameters(NODE, ['jpeg_quality']).catch(() => null);
     const value = await ask('jpeg_quality (1 – 100)', now?.values?.jpeg_quality ?? '-');
-    if (value !== null) await set('jpeg_quality', Math.round(value), tr('picam-srf.picam.jpeg_quality'), String(Math.round(value)));
-  }).title = tr('picam-srf.picam.parameter_2', NODE, 'jpeg_quality');
+    if (value !== null) await set('jpeg_quality', Math.round(value), t('picam-srf.picam.jpeg_quality'), String(Math.round(value)));
+  }), t('picam-srf.picam.parameter_2', NODE, 'jpeg_quality'), 'title');
 
   // ---- main tab: the picture and the graphs ----
   if (!document.getElementById('picam-style')) {
@@ -91,10 +91,10 @@ export function init(host) {
   graphs.append(chart);
   bar.append(element('span', 'title', 'Picam'), now, chart.controls);
   const cells = {
-    fps: chart.cell({ title: tr('picam-srf.picam.images_per_second'), unit: 'fps', lines: [{ name: tr('picam-srf.common.camera'), color: '#cdd6e4' }, { name: tr('picam-srf.common.sent'), color: '#f0b35a' }, { name: tr('picam-srf.picam.received_here'), color: '#2fa8b5' }], gap: 3, minRange: 10, floor: 0, digits: 1 }),
-    age: chart.cell({ title: tr('picam-srf.picam.image_age_on_the_robot'), unit: 'ms', lines: [{ name: '', color: '#cdd6e4' }], gap: 3, minRange: 50, floor: 0, digits: 0 }),
-    size: chart.cell({ title: tr('picam-srf.picam.size_of_one_image'), unit: 'KB', lines: [{ name: '', color: '#cdd6e4' }], gap: 1, minRange: 10, floor: 0, digits: 1 }),
-    exposure: chart.cell({ title: tr('picam-srf.common.exposure'), unit: 'ms', lines: [{ name: '', color: '#cdd6e4' }], gap: 3, minRange: 5, floor: 0, digits: 1, optional: true }),
+    fps: chart.cell({ title: t('picam-srf.picam.images_per_second'), unit: 'fps', lines: [{ name: t('picam-srf.common.camera'), color: '#cdd6e4' }, { name: t('picam-srf.common.sent'), color: '#f0b35a' }, { name: t('picam-srf.picam.received_here'), color: '#2fa8b5' }], gap: 3, minRange: 10, floor: 0, digits: 1 }),
+    age: chart.cell({ title: t('picam-srf.picam.image_age_on_the_robot'), unit: 'ms', lines: [{ name: '', color: '#cdd6e4' }], gap: 3, minRange: 50, floor: 0, digits: 0 }),
+    size: chart.cell({ title: t('picam-srf.picam.size_of_one_image'), unit: 'KB', lines: [{ name: '', color: '#cdd6e4' }], gap: 1, minRange: 10, floor: 0, digits: 1 }),
+    exposure: chart.cell({ title: t('picam-srf.common.exposure'), unit: 'ms', lines: [{ name: '', color: '#cdd6e4' }], gap: 3, minRange: 5, floor: 0, digits: 1, optional: true }),
   };
 
   // Pictures are heavy on Wi-Fi: received only while this tab is to be seen, the jpeg first
@@ -152,28 +152,28 @@ export function init(host) {
     });
   };
   const picker = document.createElement('srf-topic-picker');
-  picker.start(host, { label: tr('picam-srf.picam.image_topic'), type: 'sensor_msgs/Image', kind: KIND_IMAGE, topic: IMAGE_TOPIC, key: 'picam.image', qos: 'sensor',
+  picker.start(host, { label: t('picam-srf.picam.image_topic'), type: 'sensor_msgs/Image', kind: KIND_IMAGE, topic: IMAGE_TOPIC, key: 'picam.image', qos: 'sensor',
     onChange: (topic) => { chart.clear(); listen(topic); } });
   buttons.before(picker);
   listen(picker.topic);
 
   // Why there is no picture, and what to do about it ('' = all is well)
   const trouble = () => {
-    if (!fresh()) return tr('picam-srf.common.sends_no_values_check_that', NAME, NODE);
-    if (get('connected') !== 'true') return tr('picam-srf.common.is_not_connected', NAME, latest.message);
-    if (STREAMS.every(([key]) => get(key) === 'off')) return tr('picam-srf.common.the_picture_is_off_turn');
+    if (!fresh()) return t('picam-srf.common.sends_no_values_check_that', NAME, NODE);
+    if (get('connected') !== 'true') return t('picam-srf.common.is_not_connected', NAME, latest.message);
+    if (STREAMS.every(([key]) => get(key) === 'off')) return t('picam-srf.common.the_picture_is_off_turn');
     if (performance.now() - imageAt <= NO_DATA) return '';
-    if (picker.available === false && receiving === 'compressed') return tr('picam-srf.picam.nobody_publishes_now_choose_another', picker.topic, 'Picam');
-    return latest.level > 0 ? latest.message : tr('picam-srf.picam.waiting_for_a_picture');
+    if (picker.available === false && receiving === 'compressed') return t('picam-srf.picam.nobody_publishes_now_choose_another', picker.topic, 'Picam');
+    return latest.level > 0 ? latest.message : t('picam-srf.picam.waiting_for_a_picture');
   };
   const show = () => {
     receive();
     const reason = trouble();
     empty.hidden = !reason;
-    if (empty.textContent !== reason) empty.textContent = reason;
+    say(empty, reason);
     canvas.hidden = !!reason;
     if (!fresh()) {
-      setLevel(status, tr('picam-srf.picam.no_data_2', NAME));
+      setLevel(status, t('picam-srf.picam.no_data_2', NAME));
       for (const node of [camera, ...rates, dropped, exposure, age]) setLevel(node, '-');
       now.textContent = '';
       return;
@@ -181,13 +181,13 @@ export function init(host) {
     setLevel(status, latest.message || '-', LEVELS[Math.min(latest.level, 2)]);
     STREAMS.forEach(([key, , label], i) => {
       const off = get(key) === 'off';
-      setLevel(rates[i], off ? tr('picam-srf.picam.off') : `${get(key)} Hz`);
-      toggles[i].textContent = off ? tr('picam-srf.picam.on_3', label) : tr('picam-srf.picam.off_3', label);
+      setLevel(rates[i], off ? t('picam-srf.picam.off') : `${get(key)} Hz`);
+      say(toggles[i], off ? t('picam-srf.picam.on_3', label) : t('picam-srf.picam.off_3', label));
     });
     setLevel(camera, `${get('camera')} · ${get('camera_fps')} fps`);
-    setLevel(dropped, tr('picam-srf.common.late', get('dropped_frames'), get('late_frames')));
-    setLevel(exposure, tr('picam-srf.common.ms_gain', get('exposure_ms'), get('analogue_gain')));
-    setLevel(age, tr('picam-srf.common.s_connected', get('image_age'), get('connected')));
+    setLevel(dropped, t('picam-srf.common.late', get('dropped_frames'), get('late_frames')));
+    setLevel(exposure, t('picam-srf.common.ms_gain', get('exposure_ms'), get('analogue_gain')));
+    setLevel(age, t('picam-srf.common.s_connected', get('image_age'), get('connected')));
     now.textContent = [latest.message, reason ? '' : size, receiving === 'raw' ? 'raw' : ''].filter(Boolean).join(' · ');
   };
   host.onTopic('diagnostics', (message) => {
