@@ -107,7 +107,7 @@ export function init(host) {
     const wanted = !view.panel.classList.contains('active') || !fresh() ? null : on('compressed_rate') ? 'compressed' : on('raw_rate') ? 'raw' : null;
     if (wanted) {  // the RealSense Camera tab (realsense_srf) unsubscribes what it does not show itself: say again what this tab needs
       if (wanted !== receiving || performance.now() - imageAt > 2000) {
-        const app = host.robots().find((robot) => robot.origin === host.focusRobot())?.name;
+        const app = host.apps().find((app) => app.origin === host.reference())?.name;
         host.rpc('topic/subscribe', { name: topics[wanted], ...(app && { app }) }).catch(() => {});
       }
     }
@@ -205,7 +205,7 @@ export function init(host) {
       show();
     }
   });
-  window.addEventListener('robot-focus', () => { latest = null; countedAt = null; imageAt = 0; chart.clear(); show(); });  // several robots: show the one in focus
+  window.addEventListener('app-reference', () => { latest = null; countedAt = null; imageAt = 0; chart.clear(); show(); });  // several robots: show the one in focus
   setInterval(show, 1000);
   show();
 }
