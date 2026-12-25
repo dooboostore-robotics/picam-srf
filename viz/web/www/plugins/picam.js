@@ -6,7 +6,6 @@
 // Module URL options: ?status=<diagnostics name> · ?node=<PicamNode> · ?image=<jpeg topic> (the raw one: without /compressed)
 import { tr } from '../i18n.js';
 import { timeChart } from './time_chart.js';
-import { topicPicker } from './topic_picker.js';
 import { button, buttonRow, element, numberDialog, row, setLevel } from './util.js';
 
 const params = new URL(import.meta.url).searchParams;
@@ -152,9 +151,10 @@ export function init(host) {
       return host.onTopic(name, (image) => { if (kind === receiving) onImage(image); });
     });
   };
-  const picker = topicPicker(body, host, { label: tr('image topic'), type: 'sensor_msgs/Image', kind: KIND_IMAGE, topic: IMAGE_TOPIC, key: 'picam.image', qos: 'sensor',
+  const picker = document.createElement('srf-topic-picker');
+  picker.start(host, { label: tr('image topic'), type: 'sensor_msgs/Image', kind: KIND_IMAGE, topic: IMAGE_TOPIC, key: 'picam.image', qos: 'sensor',
     onChange: (topic) => { chart.clear(); listen(topic); } });
-  buttons.before(picker.element);
+  buttons.before(picker);
   listen(picker.topic);
 
   // Why there is no picture, and what to do about it ('' = all is well)
