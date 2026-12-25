@@ -19,7 +19,8 @@
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/parameter_rpc.hpp"
 #include "srf_engine/time/time.hpp"
-#include "srf_simulator/worlds/maze_world.hpp"
+#include "srf_simulator/config/world_config.hpp"
+#include "srf_simulator/world.hpp"
 #include "test_framework.hpp"
 
 namespace msgs = srf_engine::msgs;
@@ -136,9 +137,8 @@ SRF_TEST(simulated_picam_runs_the_real_node_on_simulated_time) {
       if (status.name == "Picam") health = status.message;
   });
 
-  srf_simulator::worlds::MazeWorld world(3, 42);
+  srf_simulator::World world(srf_simulator::WorldConfig::load("package://srf_simulator/worlds/maze.yaml", srf_simulator::with_simulator_package({})));
   Mount mount;
-  mount.pose = world.start_pose();
   SimulatedPicam camera(options_of(Module::v2(), 160, 120));
   camera.attach(mount, nullptr, &world);
   picam_srf::PicamNode node(context, camera);
