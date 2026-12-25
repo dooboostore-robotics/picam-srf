@@ -28,6 +28,7 @@
 #include "core/picam_report.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/node.hpp"
+#include "srf_viz/core/i18n.hpp"
 #include "srf_viz/qt/time_chart.hpp"
 #include "srf_viz/qt/topic_picker.hpp"
 #include "srf_viz/qt/viz_model.hpp"
@@ -60,7 +61,7 @@ QPixmap decode(const srf_engine::msgs::Image& image) {
 
 QLabel* add_row(QGridLayout& grid, QWidget* panel, const char* label) {
   const int row = grid.rowCount();
-  grid.addWidget(new QLabel(label, panel), row, 0);
+  grid.addWidget(new QLabel(QObject::tr(label), panel), row, 0);
   auto* value = new QLabel("-", panel);
   value->setTextInteractionFlags(Qt::TextSelectableByMouse);
   value->setWordWrap(true);
@@ -86,10 +87,10 @@ struct PicamQtPlugin::State {
 
   State() {
     constexpr std::uint32_t kPlain = 0xcdd6e4;
-    chart->add_cell({.title = "초당 장수", .unit = "fps", .lines = {{"카메라", kPlain}, {"보냄", 0xf0b35a}, {"받음", 0x2fa8b5}}, .gap = 3.0, .min_range = 10.0, .floor = 0.0, .digits = 1});
-    chart->add_cell({.title = "영상 나이 (로봇에서)", .unit = "ms", .lines = {{"", kPlain}}, .gap = 3.0, .min_range = 50.0, .floor = 0.0, .digits = 0});
-    chart->add_cell({.title = "한 장 크기", .unit = "KB", .lines = {{"", kPlain}}, .gap = 1.0, .min_range = 10.0, .floor = 0.0, .digits = 1});
-    chart->add_cell({.title = "노출", .unit = "ms", .lines = {{"", kPlain}}, .gap = 3.0, .min_range = 5.0, .floor = 0.0, .digits = 1, .optional = true});
+    chart->add_cell({.title = srf_viz::tr("images per second"), .unit = "fps", .lines = {{srf_viz::tr("camera"), kPlain}, {srf_viz::tr("sent"), 0xf0b35a}, {srf_viz::tr("received here"), 0x2fa8b5}}, .gap = 3.0, .min_range = 10.0, .floor = 0.0, .digits = 1});
+    chart->add_cell({.title = srf_viz::tr("image age (on the robot)"), .unit = "ms", .lines = {{"", kPlain}}, .gap = 3.0, .min_range = 50.0, .floor = 0.0, .digits = 0});
+    chart->add_cell({.title = srf_viz::tr("size of one image"), .unit = "KB", .lines = {{"", kPlain}}, .gap = 1.0, .min_range = 10.0, .floor = 0.0, .digits = 1});
+    chart->add_cell({.title = srf_viz::tr("exposure"), .unit = "ms", .lines = {{"", kPlain}}, .gap = 3.0, .min_range = 5.0, .floor = 0.0, .digits = 1, .optional = true});
   }
   std::optional<srf_engine::msgs::DiagnosticStatus> current() {  // not older than 3 s
     std::lock_guard<std::mutex> lock(mutex);
@@ -143,19 +144,19 @@ void PicamQtPlugin::toggle(std::size_t stream) {
   std::string error;
   const bool ok = host_->model().set_parameters(node_, {{kStreams[stream].parameter, srf_engine::ParamValue{!on}}}, error);
   host_->window().statusBar()->showMessage(
-      QString("%1: %2").arg(kStreams[stream].panel, ok ? QString(!on ? "on" : "off") : QString::fromStdString(error)), 4000);
+      QString("%1: %2").arg(QObject::tr(kStreams[stream].panel), ok ? (!on ? QObject::tr("on") : QObject::tr("off")) : QString::fromStdString(error)), 4000);
 }
 
 void PicamQtPlugin::ask_quality() {
   const auto now = host_->model().get_parameter(node_, "jpeg_quality");
   const auto* quality = now ? std::get_if<std::int64_t>(&*now) : nullptr;
   bool ok = false;
-  const int value = QInputDialog::getInt(dock_, "jpeg quality", QString("%1 jpeg_quality (1 – 100)").arg(QString::fromStdString(node_)),
+  const int value = QInputDialog::getInt(dock_, QObject::tr("jpeg quality"), QString("%1 jpeg_quality (1 – 100)").arg(QString::fromStdString(node_)),
                                          quality != nullptr ? static_cast<int>(*quality) : 70, 1, 100, 1, &ok);
   if (!ok) return;
   std::string error;
   const bool set = host_->model().set_parameters(node_, {{"jpeg_quality", srf_engine::ParamValue{std::int64_t{value}}}}, error);
-  host_->window().statusBar()->showMessage(QString("jpeg quality: %1").arg(set ? QString::number(value) : QString::fromStdString(error)), 4000);
+  host_->window().statusBar()->showMessage(QObject::tr("jpeg quality: %1").arg(set ? QString::number(value) : QString::fromStdString(error)), 4000);
 }
 
 void PicamQtPlugin::initialize(srf_viz::qt::VizHost& host) {
@@ -190,13 +191,13 @@ void PicamQtPlugin::add_dock() {
   grid->setContentsMargins(8, 8, 8, 8);
   grid->setHorizontalSpacing(8);
   grid->setVerticalSpacing(3);
-  status_ = add_row(*grid, panel, "status");
-  camera_ = add_row(*grid, panel, "camera");
+  status_ = add_row(*grid, panel, srf_viz::i18n::tr_later("status"));
+  camera_ = add_row(*grid, panel, srf_viz::i18n::tr_later("camera"));
   for (std::size_t i = 0; i < kStreams.size(); ++i) rates_[i] = add_row(*grid, panel, kStreams[i].panel);
-  dropped_ = add_row(*grid, panel, "dropped");
-  exposure_ = add_row(*grid, panel, "exposure");
-  age_ = add_row(*grid, panel, "image age");
-  picker_ = new srf_viz::qt::TopicPicker(host_->model(), {"image topic", "sensor_msgs/Image", QString::fromStdString(image_topic_), "picam.image"}, panel);
+  dropped_ = add_row(*grid, panel, srf_viz::i18n::tr_later("dropped"));
+  exposure_ = add_row(*grid, panel, srf_viz::i18n::tr_later("exposure"));
+  age_ = add_row(*grid, panel, srf_viz::i18n::tr_later("image age"));
+  picker_ = new srf_viz::qt::TopicPicker(host_->model(), {QObject::tr("image topic"), "sensor_msgs/Image", QString::fromStdString(image_topic_), "picam.image"}, panel);
   QObject::connect(picker_, &srf_viz::qt::TopicPicker::changed, dock_, [this](const QString& topic) {
     (void)topic;
     state_->chart->clear();  // refresh_tab() listens to the other one
@@ -205,13 +206,13 @@ void PicamQtPlugin::add_dock() {
   // Topics on/off: the node's parameters; the state comes back with the next diagnostics (~1 s)
   auto* buttons = new QHBoxLayout;
   for (std::size_t i = 0; i < kStreams.size(); ++i) {
-    buttons_[i] = new QPushButton(kStreams[i].panel, panel);
-    buttons_[i]->setToolTip(QString("%1 parameter %2").arg(QString::fromStdString(node_), kStreams[i].parameter));
+    buttons_[i] = new QPushButton(QObject::tr(kStreams[i].panel), panel);
+    buttons_[i]->setToolTip(QObject::tr("%1 parameter %2").arg(QString::fromStdString(node_), kStreams[i].parameter));
     QObject::connect(buttons_[i], &QPushButton::clicked, dock_, [this, i] { toggle(i); });
     buttons->addWidget(buttons_[i]);
   }
-  auto* quality = new QPushButton("jpeg quality", panel);
-  quality->setToolTip(QString("%1 parameter jpeg_quality").arg(QString::fromStdString(node_)));
+  auto* quality = new QPushButton(QObject::tr("jpeg quality"), panel);
+  quality->setToolTip(QObject::tr("%1 parameter %2").arg(QString::fromStdString(node_), "jpeg_quality"));
   QObject::connect(quality, &QPushButton::clicked, dock_, [this] { ask_quality(); });
   buttons->addWidget(quality);
   grid->addLayout(buttons, grid->rowCount(), 0, 1, 2);
@@ -295,7 +296,7 @@ void PicamQtPlugin::refresh_tab() {
   }
   std::string reason = trouble(status, status_name_, node_);
   if (!receiving_.empty() && old && reason.empty()) {
-    reason = picker_->available() == false && receiving_ == topic ? topic + " 을(를) 지금 내는 곳이 없다 — 오른쪽 Picam 패널에서 다른 토픽을 고른다" : "영상을 기다린다";
+    reason = picker_->available() == false && receiving_ == topic ? srf_viz::i18n::text("Nobody publishes %s now. Choose another topic in the %s panel on the right", topic.c_str(), "Picam") : std::string(srf_viz::tr("waiting for a picture"));
   }
   if (!receiving_.empty() && !old && status) reason.clear();
   if (!reason.empty()) {
@@ -314,7 +315,7 @@ void PicamQtPlugin::refresh() {
   }
   const auto status = state_->current();
   if (!status) {
-    status_->setText(QString("<span style='color:#8e9bb0'>no data (%1)</span>").arg(QString::fromStdString(status_name_).toHtmlEscaped()));
+    status_->setText("<span style='color:#8e9bb0'>" + QObject::tr("no data (%1)").arg(QString::fromStdString(status_name_).toHtmlEscaped()) + "</span>");
     for (QLabel* label : rates_) label->setText("-");
     for (QLabel* label : {camera_, dropped_, exposure_, age_}) label->setText("-");
     return;
@@ -324,13 +325,13 @@ void PicamQtPlugin::refresh() {
                        .arg(level_color(status->level), QString::fromStdString(status->message.empty() ? "-" : status->message).toHtmlEscaped()));
   for (std::size_t i = 0; i < kStreams.size(); ++i) {
     const QString rate = get(kStreams[i].rate);
-    rates_[i]->setText(rate == "off" ? rate : QString("<b>%1 Hz</b>").arg(rate));
-    buttons_[i]->setText(QString("%1 %2").arg(kStreams[i].panel, rate == "off" ? "on" : "off"));
+    rates_[i]->setText(rate == "off" ? QObject::tr("off") : QString("<b>%1 Hz</b>").arg(rate));
+    buttons_[i]->setText((rate == "off" ? QObject::tr("%1 on") : QObject::tr("%1 off")).arg(QObject::tr(kStreams[i].panel)));
   }
   camera_->setText(QString("<b>%1 · %2 fps</b>").arg(get("camera").toHtmlEscaped(), get("camera_fps")));
-  dropped_->setText(QString("%1 · late %2").arg(get("dropped_frames"), get("late_frames")));
-  exposure_->setText(QString("%1 ms · gain %2").arg(get("exposure_ms"), get("analogue_gain")));
-  age_->setText(QString("%1 s · connected %2").arg(get("image_age"), get("connected")));
+  dropped_->setText(QObject::tr("%1 · late %2").arg(get("dropped_frames"), get("late_frames")));
+  exposure_->setText(QObject::tr("%1 ms · gain %2").arg(get("exposure_ms"), get("analogue_gain")));
+  age_->setText(QObject::tr("%1 s · connected %2").arg(get("image_age"), get("connected")));
 }
 
 void register_qt_plugin(srf_viz::qt::VizPluginRegistry& registry, std::string status_name, std::string node, std::string image_topic) {

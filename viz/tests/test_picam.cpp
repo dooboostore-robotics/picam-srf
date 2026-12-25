@@ -22,8 +22,8 @@ SRF_TEST(picam_screen_shows_camera_values) {
   srf_viz::tui::TuiDriver drive(app, 120, 30);
 
   drive.press("e");  // 탭 글자 = 바로 그 탭
-  CHECK(drive.shows("메인 › Picam"));
-  CHECK(drive.shows("Picam: 데이터 없음"));
+  CHECK(drive.shows("Main › Picam"));
+  CHECK(drive.shows("Picam: no data"));
 
   msgs::DiagnosticArray array;
   msgs::DiagnosticStatus other;  // 다른 장치 — 보이면 안 된다
@@ -42,11 +42,11 @@ SRF_TEST(picam_screen_shows_camera_values) {
     drive.draw();
   }
   CHECK(drive.shows("Picam  check the ribbon cable"));
-  CHECK(drive.shows("카메라       ·") && drive.shows("15.0 fps  imx219 640x480"));  // 물결 · 값 · 어느 카메라
-  CHECK(drive.shows("보내는 장수  JPEG 14.9 장/s"));
-  CHECK(drive.shows("빠진 장      2 · 늦어 버린 장 1"));
-  CHECK(drive.shows("노출         8.3 ms · 게인 2.0"));
-  CHECK(drive.shows("영상 나이    0.040 s · 연결 true"));
+  CHECK(drive.shows("camera     ·") && drive.shows("15.0 fps  imx219 640x480"));  // 물결 · 값 · 어느 카메라
+  CHECK(drive.shows("sent       JPEG 14.9 fps"));
+  CHECK(drive.shows("dropped    2 · late 1"));
+  CHECK(drive.shows("exposure   8.3 ms · gain 2.0"));
+  CHECK(drive.shows("image age  0.040 s · connected true"));
   CHECK(drive.shows("SHOULD_NOT_SHOW") == false);
 }
 
@@ -58,7 +58,7 @@ SRF_TEST(picam_screen_switches_a_topic_through_the_node_parameter) {
   app.install(std::make_unique<picam_srf::viz::PicamTuiPlugin>());
   srf_viz::tui::TuiDriver drive(app, 120, 30);
   drive.press("e");
-  CHECK(drive.shows("원본 — ○ 꺼짐"));
+  CHECK(drive.shows("raw: ○ off"));
 
   msgs::DiagnosticArray array;
   array.status.resize(1);
@@ -76,21 +76,21 @@ SRF_TEST(picam_screen_switches_a_topic_through_the_node_parameter) {
     CHECK(raw.value() == expected);
     for (int i = 0; i < 20; ++i) std::this_thread::sleep_for(5ms), drive.draw();  // 처리 중 창이 닫힌다
   };
-  press_until("off", "원본 — ○ 꺼짐", true);
-  press_until("15.0", "원본 — ● 켜짐", false);
+  press_until("off", "raw: ○ off", true);
+  press_until("15.0", "raw: ● on", false);
 }
 
 SRF_TEST(picam_tab_says_why_there_is_nothing_to_see) {
   using picam_srf::viz::trouble;
   const auto has = [](const std::string& text, const char* what) { return text.find(what) != std::string::npos; };
-  CHECK(has(trouble(std::nullopt, "Picam", "picam"), "picam 노드가 켜져 있는지"));
+  CHECK(has(trouble(std::nullopt, "Picam", "picam"), "picam runs on the chosen robot"));
   msgs::DiagnosticStatus status;
   status.level = 2;
   status.message = "plug it in";
   status.values = {{"connected", "false"}};
-  CHECK(has(trouble(status, "Picam", "picam"), "연결 안 됨 — plug it in"));
+  CHECK(has(trouble(status, "Picam", "picam"), "is not connected: plug it in"));
   status.values = {{"connected", "true"}, {"compressed_rate", "off"}, {"raw_rate", "off"}};
-  CHECK(has(trouble(status, "Picam", "picam"), "jpeg 단추로 켠다"));
+  CHECK(has(trouble(status, "Picam", "picam"), "with the jpeg button"));
   status.level = 0;
   status.values[2].value = "15.0";
   CHECK(trouble(status, "Picam", "picam").empty());

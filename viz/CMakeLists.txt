@@ -43,3 +43,5 @@ if(TARGET srf_viz::tui AND TARGET picam_srf_viz_core AND NOT TARGET picam_srf_vi
     add_test(NAME picam_srf_viz_tests COMMAND picam_srf_viz_tests)
   endif()
 endif()
+
+srf_engine_translations(picam_srf_viz_core picam_srf_viz_qt picam_srf_viz_web)  # ../lang/ko.json

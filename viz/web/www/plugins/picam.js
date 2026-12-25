@@ -4,6 +4,7 @@
 //   Right panel "Picam": status, message, camera, rates, dropped images, exposure, the topic to read, then jpeg_quality and one on/off button per topic
 //     (the node's enable_* parameters through params/set; the state comes back in the same status).
 // Module URL options: ?status=<diagnostics name> · ?node=<PicamNode> · ?image=<jpeg topic> (the raw one: without /compressed)
+import { tr } from '../i18n.js';
 import { timeChart } from './time_chart.js';
 import { topicPicker } from './topic_picker.js';
 import { button, buttonRow, element, numberDialog, row, setLevel } from './util.js';
@@ -44,18 +45,18 @@ export function init(host) {
     const r = await host.rpc('params/set', { node: NODE, parameters: { [parameter]: value } })
       .catch((error) => ({ results: [{ successful: false, reason: error.message }] }));
     const result = (r.results || [])[0] || {};
-    host.toast?.(`${label}: ${result.successful ? said : result.reason || 'failed'}`);
+    host.toast?.(`${label}: ${result.successful ? said : result.reason || tr('failed')}`);
     return !!result.successful;
   };
 
   // ---- right panel: status, then the settings ----
   const body = host.addPanel('Picam');
-  const status = row(body, 'status');
-  const camera = row(body, 'camera');
+  const status = row(body, tr('status'));
+  const camera = row(body, tr('camera'));
   const rates = STREAMS.map(([, , label]) => row(body, label));
-  const dropped = row(body, 'dropped');
-  const exposure = row(body, 'exposure');
-  const age = row(body, 'image age');
+  const dropped = row(body, tr('dropped'));
+  const exposure = row(body, tr('exposure'));
+  const age = row(body, tr('image age'));
   for (const node of [camera, ...rates]) node.style.fontWeight = '600';
   const ask = numberDialog(body);
   const buttons = buttonRow(body);
@@ -63,17 +64,17 @@ export function init(host) {
     const b = button(buttons, label, async () => {
       const next = get(key) === 'off';
       b.disabled = true;
-      await set(param, next, label, next ? 'on' : 'off');
+      await set(param, next, label, next ? tr('on') : tr('off'));
       b.disabled = false;
     });
-    b.title = `${NODE} parameter ${param}`;
+    b.title = tr('%s parameter %s', NODE, param);
     return b;
   });
-  button(buttons, 'jpeg quality', async () => {
+  button(buttons, tr('jpeg quality'), async () => {
     const now = await host.getParameters(NODE, ['jpeg_quality']).catch(() => null);
     const value = await ask('jpeg_quality (1 – 100)', now?.values?.jpeg_quality ?? '-');
-    if (value !== null) await set('jpeg_quality', Math.round(value), 'jpeg quality', String(Math.round(value)));
-  }).title = `${NODE} parameter jpeg_quality`;
+    if (value !== null) await set('jpeg_quality', Math.round(value), tr('jpeg quality'), String(Math.round(value)));
+  }).title = tr('%s parameter %s', NODE, 'jpeg_quality');
 
   // ---- main tab: the picture and the graphs ----
   if (!document.getElementById('picam-style')) {
@@ -91,10 +92,10 @@ export function init(host) {
   const chart = timeChart(graphs);
   bar.append(element('span', 'title', 'Picam'), now, chart.controls);
   const cells = {
-    fps: chart.cell({ title: '초당 장수', unit: 'fps', lines: [{ name: '카메라', color: '#cdd6e4' }, { name: '보냄', color: '#f0b35a' }, { name: '받음', color: '#2fa8b5' }], gap: 3, minRange: 10, floor: 0, digits: 1 }),
-    age: chart.cell({ title: '영상 나이 (로봇에서)', unit: 'ms', lines: [{ name: '', color: '#cdd6e4' }], gap: 3, minRange: 50, floor: 0, digits: 0 }),
-    size: chart.cell({ title: '한 장 크기', unit: 'KB', lines: [{ name: '', color: '#cdd6e4' }], gap: 1, minRange: 10, floor: 0, digits: 1 }),
-    exposure: chart.cell({ title: '노출', unit: 'ms', lines: [{ name: '', color: '#cdd6e4' }], gap: 3, minRange: 5, floor: 0, digits: 1, optional: true }),
+    fps: chart.cell({ title: tr('images per second'), unit: 'fps', lines: [{ name: tr('camera'), color: '#cdd6e4' }, { name: tr('sent'), color: '#f0b35a' }, { name: tr('received here'), color: '#2fa8b5' }], gap: 3, minRange: 10, floor: 0, digits: 1 }),
+    age: chart.cell({ title: tr('image age (on the robot)'), unit: 'ms', lines: [{ name: '', color: '#cdd6e4' }], gap: 3, minRange: 50, floor: 0, digits: 0 }),
+    size: chart.cell({ title: tr('size of one image'), unit: 'KB', lines: [{ name: '', color: '#cdd6e4' }], gap: 1, minRange: 10, floor: 0, digits: 1 }),
+    exposure: chart.cell({ title: tr('exposure'), unit: 'ms', lines: [{ name: '', color: '#cdd6e4' }], gap: 3, minRange: 5, floor: 0, digits: 1, optional: true }),
   };
 
   // Pictures are heavy on Wi-Fi: received only while this tab is to be seen, the jpeg first
@@ -151,19 +152,19 @@ export function init(host) {
       return host.onTopic(name, (image) => { if (kind === receiving) onImage(image); });
     });
   };
-  const picker = topicPicker(body, host, { label: 'image topic', type: 'sensor_msgs/Image', kind: KIND_IMAGE, topic: IMAGE_TOPIC, key: 'picam.image', qos: 'sensor',
+  const picker = topicPicker(body, host, { label: tr('image topic'), type: 'sensor_msgs/Image', kind: KIND_IMAGE, topic: IMAGE_TOPIC, key: 'picam.image', qos: 'sensor',
     onChange: (topic) => { chart.clear(); listen(topic); } });
   buttons.before(picker.element);
   listen(picker.topic);
 
   // Why there is no picture, and what to do about it ('' = all is well)
   const trouble = () => {
-    if (!fresh()) return `${NAME} 값이 오지 않는다 — 고른 로봇에 ${NODE} 노드가 켜져 있는지 본다`;
-    if (get('connected') !== 'true') return `${NAME} 연결 안 됨 — ${latest.message}`;
-    if (STREAMS.every(([key]) => get(key) === 'off')) return '영상이 꺼져 있다 — 오른쪽 Picam 패널의 jpeg 단추로 켠다';
+    if (!fresh()) return tr('%s sends no values. Check that the node %s runs on the chosen robot', NAME, NODE);
+    if (get('connected') !== 'true') return tr('%s is not connected: %s', NAME, latest.message);
+    if (STREAMS.every(([key]) => get(key) === 'off')) return tr('The picture is off. Turn it on with the jpeg button in the Picam panel on the right');
     if (performance.now() - imageAt <= NO_DATA) return '';
-    if (picker.available === false && receiving === 'compressed') return `${picker.topic} 을(를) 지금 내는 곳이 없다 — 오른쪽 Picam 패널에서 다른 토픽을 고른다`;
-    return latest.level > 0 ? latest.message : '영상을 기다린다';
+    if (picker.available === false && receiving === 'compressed') return tr('Nobody publishes %s now. Choose another topic in the %s panel on the right', picker.topic, 'Picam');
+    return latest.level > 0 ? latest.message : tr('waiting for a picture');
   };
   const show = () => {
     receive();
@@ -172,7 +173,7 @@ export function init(host) {
     if (empty.textContent !== reason) empty.textContent = reason;
     canvas.hidden = !!reason;
     if (!fresh()) {
-      setLevel(status, `no data (${NAME})`);
+      setLevel(status, tr('no data (%s)', NAME));
       for (const node of [camera, ...rates, dropped, exposure, age]) setLevel(node, '-');
       now.textContent = '';
       return;
@@ -180,13 +181,13 @@ export function init(host) {
     setLevel(status, latest.message || '-', LEVELS[Math.min(latest.level, 2)]);
     STREAMS.forEach(([key, , label], i) => {
       const off = get(key) === 'off';
-      setLevel(rates[i], off ? 'off' : `${get(key)} Hz`);
-      toggles[i].textContent = `${label} ${off ? 'on' : 'off'}`;
+      setLevel(rates[i], off ? tr('off') : `${get(key)} Hz`);
+      toggles[i].textContent = off ? tr('%s on', label) : tr('%s off', label);
     });
     setLevel(camera, `${get('camera')} · ${get('camera_fps')} fps`);
-    setLevel(dropped, `${get('dropped_frames')} · late ${get('late_frames')}`);
-    setLevel(exposure, `${get('exposure_ms')} ms · gain ${get('analogue_gain')}`);
-    setLevel(age, `${get('image_age')} s · connected ${get('connected')}`);
+    setLevel(dropped, tr('%s · late %s', get('dropped_frames'), get('late_frames')));
+    setLevel(exposure, tr('%s ms · gain %s', get('exposure_ms'), get('analogue_gain')));
+    setLevel(age, tr('%s s · connected %s', get('image_age'), get('connected')));
     now.textContent = [latest.message, reason ? '' : size, receiving === 'raw' ? 'raw' : ''].filter(Boolean).join(' · ');
   };
   host.onTopic('diagnostics', (message) => {

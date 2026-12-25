@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "srf_engine/msgs.hpp"
+#include "srf_viz/core/i18n.hpp"
 #include "srf_viz/core/presentation/line.hpp"
 
 namespace picam_srf::viz {
@@ -21,7 +22,7 @@ struct Stream {
   std::uint32_t color;  // 초당 횟수 그래프의 선 (0xRRGGBB)
 };
 inline constexpr std::array<Stream, 2> kStreams{{{"compressed_rate", "enable_compressed", "JPEG", "jpeg", 0xf0b35a},
-                                                 {"raw_rate", "enable_raw", "원본", "raw", 0xf0b35a}}};
+                                                 {"raw_rate", "enable_raw", srf_viz::i18n::tr_later("raw"), srf_viz::i18n::tr_later("raw"), 0xf0b35a}}};
 
 class PicamReport {
  public:

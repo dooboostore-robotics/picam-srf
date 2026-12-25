@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Not yet tried with a real Raspberry Pi: tested against a stand-in camera and libcamera's virtual camera.
 
+### Changed
+
+- The text of the viewer plugins is English in the source and shown in the language of the viewer (Korean: `lang/ko.json`; see "Texts in other languages" of srf-engine).
+
 ### Added
 
 - Viewers (web, Qt): a main tab "Picam" with the live picture and graphs of images per second, image age, size of an image and exposure. The right panel keeps status and settings, now with `jpeg_quality` and the topic to read; the picture is no longer in the Qt dock.
