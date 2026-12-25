@@ -5,7 +5,6 @@
 //     (the node's enable_* parameters through params/set; the state comes back in the same status).
 // Module URL options: ?status=<diagnostics name> · ?node=<PicamNode> · ?image=<jpeg topic> (the raw one: without /compressed)
 import { tr } from '../i18n.js';
-import { timeChart } from './time_chart.js';
 import { button, buttonRow, element, numberDialog, row, setLevel } from './util.js';
 
 const params = new URL(import.meta.url).searchParams;
@@ -88,7 +87,8 @@ export function init(host) {
   content.append(stage, graphs);
   tab.append(bar, content);
   view.panel.append(tab);
-  const chart = timeChart(graphs);
+  const chart = document.createElement('srf-time-chart');
+  graphs.append(chart);
   bar.append(element('span', 'title', 'Picam'), now, chart.controls);
   const cells = {
     fps: chart.cell({ title: tr('images per second'), unit: 'fps', lines: [{ name: tr('camera'), color: '#cdd6e4' }, { name: tr('sent'), color: '#f0b35a' }, { name: tr('received here'), color: '#2fa8b5' }], gap: 3, minRange: 10, floor: 0, digits: 1 }),
