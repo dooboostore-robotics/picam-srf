@@ -32,6 +32,7 @@
 #include "srf_viz/qt/time_chart.hpp"
 #include "srf_viz/qt/topic_picker.hpp"
 #include "srf_viz/qt/viz_model.hpp"
+#include "srf_viz/qt/translator.hpp"
 
 namespace picam_srf::viz {
 
@@ -61,7 +62,7 @@ QPixmap decode(const srf_engine::msgs::Image& image) {
 
 QLabel* add_row(QGridLayout& grid, QWidget* panel, const char* label) {
   const int row = grid.rowCount();
-  grid.addWidget(new QLabel(QObject::tr(label), panel), row, 0);
+  grid.addWidget(srf_viz::qt::say(new QLabel(panel), label), row, 0);
   auto* value = new QLabel("-", panel);
   value->setTextInteractionFlags(Qt::TextSelectableByMouse);
   value->setWordWrap(true);
@@ -87,10 +88,10 @@ struct PicamQtPlugin::State {
 
   State() {
     constexpr std::uint32_t kPlain = 0xcdd6e4;
-    chart->add_cell({.title = srf_viz::tr("picam-srf.picam.images_per_second"), .unit = "fps", .lines = {{srf_viz::tr("picam-srf.common.camera"), kPlain}, {srf_viz::tr("picam-srf.common.sent"), 0xf0b35a}, {srf_viz::tr("picam-srf.picam.received_here"), 0x2fa8b5}}, .gap = 3.0, .min_range = 10.0, .floor = 0.0, .digits = 1});
-    chart->add_cell({.title = srf_viz::tr("picam-srf.picam.image_age_on_the_robot"), .unit = "ms", .lines = {{"", kPlain}}, .gap = 3.0, .min_range = 50.0, .floor = 0.0, .digits = 0});
-    chart->add_cell({.title = srf_viz::tr("picam-srf.picam.size_of_one_image"), .unit = "KB", .lines = {{"", kPlain}}, .gap = 1.0, .min_range = 10.0, .floor = 0.0, .digits = 1});
-    chart->add_cell({.title = srf_viz::tr("picam-srf.common.exposure"), .unit = "ms", .lines = {{"", kPlain}}, .gap = 3.0, .min_range = 5.0, .floor = 0.0, .digits = 1, .optional = true});
+    chart->add_cell({.title = srf_viz::i18n::tr_later("picam-srf.picam.images_per_second"), .unit = "fps", .lines = {{srf_viz::i18n::tr_later("picam-srf.common.camera"), kPlain}, {srf_viz::i18n::tr_later("picam-srf.common.sent"), 0xf0b35a}, {srf_viz::i18n::tr_later("picam-srf.picam.received_here"), 0x2fa8b5}}, .gap = 3.0, .min_range = 10.0, .floor = 0.0, .digits = 1});
+    chart->add_cell({.title = srf_viz::i18n::tr_later("picam-srf.picam.image_age_on_the_robot"), .unit = "ms", .lines = {{"", kPlain}}, .gap = 3.0, .min_range = 50.0, .floor = 0.0, .digits = 0});
+    chart->add_cell({.title = srf_viz::i18n::tr_later("picam-srf.picam.size_of_one_image"), .unit = "KB", .lines = {{"", kPlain}}, .gap = 1.0, .min_range = 10.0, .floor = 0.0, .digits = 1});
+    chart->add_cell({.title = srf_viz::i18n::tr_later("picam-srf.common.exposure"), .unit = "ms", .lines = {{"", kPlain}}, .gap = 3.0, .min_range = 5.0, .floor = 0.0, .digits = 1, .optional = true});
   }
   std::optional<srf_engine::msgs::DiagnosticStatus> current() {  // not older than 3 s
     std::lock_guard<std::mutex> lock(mutex);
@@ -197,7 +198,7 @@ void PicamQtPlugin::add_dock() {
   dropped_ = add_row(*grid, panel, srf_viz::i18n::tr_later("picam-srf.common.dropped"));
   exposure_ = add_row(*grid, panel, srf_viz::i18n::tr_later("picam-srf.common.exposure"));
   age_ = add_row(*grid, panel, srf_viz::i18n::tr_later("picam-srf.common.image_age"));
-  picker_ = new srf_viz::qt::TopicPicker(host_->model(), {QObject::tr("picam-srf.picam.image_topic"), "sensor_msgs/Image", QString::fromStdString(image_topic_), "picam.image"}, panel);
+  picker_ = new srf_viz::qt::TopicPicker(host_->model(), {srf_viz::i18n::tr_later("picam-srf.picam.image_topic"), "sensor_msgs/Image", QString::fromStdString(image_topic_), "picam.image"}, panel);
   QObject::connect(picker_, &srf_viz::qt::TopicPicker::changed, dock_, [this](const QString& topic) {
     (void)topic;
     state_->chart->clear();  // refresh_tab() listens to the other one
@@ -206,13 +207,13 @@ void PicamQtPlugin::add_dock() {
   // Topics on/off: the node's parameters; the state comes back with the next diagnostics (~1 s)
   auto* buttons = new QHBoxLayout;
   for (std::size_t i = 0; i < kStreams.size(); ++i) {
-    buttons_[i] = new QPushButton(QObject::tr(kStreams[i].panel), panel);
-    buttons_[i]->setToolTip(QObject::tr("picam-srf.picam.parameter").arg(QString::fromStdString(node_), kStreams[i].parameter));
+    buttons_[i] = srf_viz::qt::say(new QPushButton(panel), kStreams[i].panel);
+    srf_viz::qt::on_language(buttons_[i], [this, i] { buttons_[i]->setToolTip(QObject::tr("picam-srf.picam.parameter").arg(QString::fromStdString(node_), kStreams[i].parameter)); });
     QObject::connect(buttons_[i], &QPushButton::clicked, dock_, [this, i] { toggle(i); });
     buttons->addWidget(buttons_[i]);
   }
-  auto* quality = new QPushButton(QObject::tr("picam-srf.picam.jpeg_quality"), panel);
-  quality->setToolTip(QObject::tr("picam-srf.picam.parameter").arg(QString::fromStdString(node_), "jpeg_quality"));
+  auto* quality = srf_viz::qt::say(new QPushButton(panel), "picam-srf.picam.jpeg_quality");
+  srf_viz::qt::on_language(quality, [this, quality] { quality->setToolTip(QObject::tr("picam-srf.picam.parameter").arg(QString::fromStdString(node_), "jpeg_quality")); });
   QObject::connect(quality, &QPushButton::clicked, dock_, [this] { ask_quality(); });
   buttons->addWidget(quality);
   grid->addLayout(buttons, grid->rowCount(), 0, 1, 2);
