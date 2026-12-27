@@ -8,7 +8,7 @@ translation:
   "picam-srf.common.late": "%s · late %s"
   "picam-srf.common.ms_gain": "%s ms · gain %s"
   "picam-srf.common.s_connected": "%s s · connected %s"
-  "picam-srf.common.sends_no_values_check_that": "%s sends no values. Check that the node %s runs on the chosen robot"
+  "picam-srf.common.sends_no_values_check_that": "%s sends no values. Check that the node %s runs on the chosen app"
   "picam-srf.common.sent": "sent"
   "picam-srf.common.the_picture_is_off_turn": "The picture is off. Turn it on with the jpeg button in the Picam panel on the right"
   "picam-srf.picam.failed": "%s failed: %s"

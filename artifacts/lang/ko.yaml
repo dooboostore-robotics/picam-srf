@@ -8,7 +8,7 @@ translation:
   "picam-srf.common.late": "%s · 늦음 %s"
   "picam-srf.common.ms_gain": "%s ms · 게인 %s"
   "picam-srf.common.s_connected": "%s s · 연결 %s"
-  "picam-srf.common.sends_no_values_check_that": "%s 값이 오지 않는다. 고른 로봇에 %s 노드가 켜져 있는지 보세요"
+  "picam-srf.common.sends_no_values_check_that": "%s 값이 오지 않는다. 고른 앱에 %s 노드가 켜져 있는지 보세요"
   "picam-srf.common.sent": "보냄"
   "picam-srf.common.the_picture_is_off_turn": "영상이 꺼져 있다. 오른쪽 Picam 패널의 jpeg 단추로 켜세요"
   "picam-srf.picam.failed": "%s 실패: %s"
