@@ -1,4 +1,4 @@
-extends: default.yaml
+extends: ./default.yaml
 translation:
   "picam-srf.common.camera": "카메라"
   "picam-srf.common.dropped": "버림"
