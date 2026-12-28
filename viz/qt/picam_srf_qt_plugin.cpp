@@ -21,6 +21,7 @@
 #include <limits>
 #include <mutex>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -31,6 +32,7 @@
 #include "srf_viz/core/i18n.hpp"
 #include "srf_viz/qt/time_chart.hpp"
 #include "srf_viz/qt/topic_picker.hpp"
+#include "srf_viz/qt/background.hpp"
 #include "srf_viz/qt/viz_model.hpp"
 #include "srf_viz/qt/translator.hpp"
 
@@ -142,22 +144,36 @@ PicamQtPlugin::PicamQtPlugin(std::string status_name, std::string node, std::str
 void PicamQtPlugin::toggle(std::size_t stream) {
   const auto status = state_->current();
   const bool on = status && value(*status, kStreams[stream].rate, "off") != "off";
-  std::string error;
-  const bool ok = host_->model().set_parameters(node_, {{kStreams[stream].parameter, srf_engine::ParamValue{!on}}}, error);
-  host_->window().statusBar()->showMessage(
-      QString("%1: %2").arg(QObject::tr(kStreams[stream].panel), ok ? (!on ? QObject::tr("picam-srf.picam.on") : QObject::tr("picam-srf.picam.off")) : QString::fromStdString(error)), 4000);
+  srf_viz::qt::run_in_background(dock_, [&model = host_->model(), node = node_, stream, on] {
+    if (std::string error; !model.set_parameters(node, {{kStreams[stream].parameter, srf_engine::ParamValue{!on}}}, error)) throw std::runtime_error(error);
+    return true;
+  }, [this, stream, on](std::optional<bool> ok, const std::string& error) {
+    host_->window().statusBar()->showMessage(
+        QString("%1: %2").arg(QObject::tr(kStreams[stream].panel), ok ? (!on ? QObject::tr("picam-srf.picam.on") : QObject::tr("picam-srf.picam.off")) : QString::fromStdString(error)), 4000);
+  });
 }
 
 void PicamQtPlugin::ask_quality() {
-  const auto now = host_->model().get_parameter(node_, "jpeg_quality");
-  const auto* quality = now ? std::get_if<std::int64_t>(&*now) : nullptr;
-  bool ok = false;
-  const int value = QInputDialog::getInt(dock_, QObject::tr("picam-srf.picam.jpeg_quality"), QString("%1 jpeg_quality (1 – 100)").arg(QString::fromStdString(node_)),
-                                         quality != nullptr ? static_cast<int>(*quality) : 70, 1, 100, 1, &ok);
-  if (!ok) return;
-  std::string error;
-  const bool set = host_->model().set_parameters(node_, {{"jpeg_quality", srf_engine::ParamValue{std::int64_t{value}}}}, error);
-  host_->window().statusBar()->showMessage(QObject::tr("picam-srf.picam.jpeg_quality_2").arg(set ? QString::number(value) : QString::fromStdString(error)), 4000);
+  if (std::exchange(asking_quality_, true)) return;  // 두 번 눌러도 창은 하나
+  srf_viz::qt::run_in_background(dock_, [&model = host_->model(), node = node_] { return model.get_parameter(node, "jpeg_quality"); },
+                                 [this, robot = host_->model().focus_robot()](std::optional<std::optional<srf_engine::ParamValue>> now, const std::string&) {
+    asking_quality_ = false;
+    if (robot != host_->model().focus_robot()) return;  // 묻는 사이에 다른 로봇을 본다: 그 로봇에게 앞 로봇의 값을 보내지 않는다
+    const auto* quality = now && *now ? std::get_if<std::int64_t>(&**now) : nullptr;
+    bool ok = false;
+    const int value = QInputDialog::getInt(dock_, QObject::tr("picam-srf.picam.jpeg_quality"), QString("%1 jpeg_quality (1 – 100)").arg(QString::fromStdString(node_)),
+                                           quality != nullptr ? static_cast<int>(*quality) : 70, 1, 100, 1, &ok);
+    if (ok) set_quality(value);
+  });
+}
+
+void PicamQtPlugin::set_quality(int value) {
+  srf_viz::qt::run_in_background(dock_, [&model = host_->model(), node = node_, value] {
+    if (std::string error; !model.set_parameters(node, {{"jpeg_quality", srf_engine::ParamValue{std::int64_t{value}}}}, error)) throw std::runtime_error(error);
+    return true;
+  }, [this, value](std::optional<bool> set, const std::string& error) {
+    host_->window().statusBar()->showMessage(QObject::tr("picam-srf.picam.jpeg_quality_2").arg(set ? QString::number(value) : QString::fromStdString(error)), 4000);
+  });
 }
 
 void PicamQtPlugin::initialize(srf_viz::qt::VizHost& host) {

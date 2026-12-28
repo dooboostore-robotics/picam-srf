@@ -45,6 +45,8 @@ class PicamQtPlugin final : public srf_viz::qt::VizPlugin {
   void receive(const std::string& topic);  // "" = none
   void toggle(std::size_t stream);
   void ask_quality();
+  void set_quality(int value);
+  bool asking_quality_ = false;
 
   std::string status_name_;
   std::string node_;
