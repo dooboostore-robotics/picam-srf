@@ -6,7 +6,7 @@
 
 namespace picam_srf::viz {
 
-// Raspberry Pi camera for the web viewer: the browser module /picam_srf.js (made from viz/web/index.ts; this repo's artifacts/viz/web,
+// Raspberry Pi camera for the web viewer: the browser module /picam_srf.js (made from viz/web/front/index.ts; this repo's artifacts/viz/web,
 // which configure() adds to the gateway's static folders). Main tab "Picam": the live picture and graphs. Right panel "Picam": the diagnostics status, then the
 // settings (params/set). See README "Viewer plugins". Names other than the defaults reach the module as ?status= · ?node= · ?image=.
 class PicamWebPlugin final : public srf_viz::web::VizWebPlugin {

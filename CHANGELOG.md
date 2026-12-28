@@ -11,7 +11,7 @@ Not yet tried with a real Raspberry Pi: tested against a stand-in camera and lib
 
 ### Changed
 
-- The web plugin is written in TypeScript with SWC (`viz/web/*.ts`) and built into one file, `artifacts/viz/web/picam_srf.js`, served as `/picam_srf.js` (was `/plugins/picam.js`). It looks and works as before, and needs a srf-viz that serves `/swc.js`.
+- The web plugin is written in TypeScript with SWC (`viz/web/front/*.ts`) and built into one file, `artifacts/viz/web/picam_srf.js`, served as `/picam_srf.js` (was `/plugins/picam.js`). It looks and works as before, and needs a srf-viz that serves `/swc.js`.
 - Qt: the switch of the camera and the JPEG quality do not hold up the window while the robot does not answer.
 - The texts of the viewer plugins are in `artifacts/lang/`, one file per language, and shown in the language of the viewer (see "Texts in other languages" of srf-engine).
 
