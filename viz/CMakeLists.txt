@@ -26,7 +26,8 @@ if(TARGET srf_viz::web AND NOT TARGET picam_srf_viz_web)
   add_library(picam_srf::viz_web ALIAS picam_srf_viz_web)
   target_include_directories(picam_srf_viz_web PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/web)
   target_link_libraries(picam_srf_viz_web PUBLIC srf_viz::web)
-  target_compile_definitions(picam_srf_viz_web PRIVATE PICAM_SRF_VIZ_WEB_WWW="${CMAKE_CURRENT_SOURCE_DIR}/web/www")
+  target_compile_definitions(picam_srf_viz_web PRIVATE PICAM_SRF_VIZ_WEB_WWW="${CMAKE_CURRENT_SOURCE_DIR}/../artifacts/viz/web")
+  srf_viz_web_library(picam_srf_viz_web)  # web/*.ts → ../artifacts/viz/web/picam_srf.js
 endif()
 
 if(TARGET srf_viz::tui AND TARGET picam_srf_viz_core AND NOT TARGET picam_srf_viz_tui)

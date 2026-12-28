@@ -26,7 +26,7 @@ std::string module_path(const std::string& status_name, const std::string& node,
   add("status", status_name, "Picam");
   add("node", node, "picam");
   add("image", image_topic, "camera/image_raw/compressed");
-  return "/plugins/picam.js" + query;
+  return "/picam_srf.js" + query;
 }
 
 }  // namespace

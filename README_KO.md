@@ -389,7 +389,7 @@ src/                같은 짜임
 tests/              test_capture_math.cpp  test_frame_encode.cpp  test_picam_node.cpp  fake_picam.hpp  test_images.hpp
 sim/                srf-simulator 용 시뮬 카메라 — "시뮬레이터" 참고
 docs/               architecture.md
-viz/                뷰어 플러그인: core/ qt/ tui/ web/ tests/ (+ web/www/plugins/picam.js) — "뷰어 플러그인" 참고
+viz/                뷰어 플러그인: core/ qt/ tui/ web/ tests/ — "뷰어 플러그인" 참고
 ```
 
 ## 라이선스

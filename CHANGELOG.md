@@ -11,6 +11,7 @@ Not yet tried with a real Raspberry Pi: tested against a stand-in camera and lib
 
 ### Changed
 
+- The web plugin is written in TypeScript (`viz/web/index.ts`) and built into one file, `artifacts/viz/web/picam_srf.js`, served as `/picam_srf.js` (was `/plugins/picam.js`). It looks and works as before, and needs a srf-viz with `srf_viz_web_library`.
 - The texts of the viewer plugins are in `artifacts/lang/`, one file per language, and shown in the language of the viewer (see "Texts in other languages" of srf-engine).
 
 ### Added

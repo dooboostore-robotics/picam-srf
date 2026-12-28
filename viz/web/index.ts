@@ -4,8 +4,8 @@
 //   Right panel "Picam": status, message, camera, rates, dropped images, exposure, the topic to read, then jpeg_quality and one on/off button per topic
 //     (the node's enable_* parameters through params/set; the state comes back in the same status).
 // Module URL options: ?status=<diagnostics name> · ?node=<PicamNode> · ?image=<jpeg topic> (the raw one: without /compressed)
-import { say, t, tr } from '../i18n.js';
-import { button, buttonRow, element, numberDialog, row, setLevel } from './util.js';
+import { say, t } from 'srf-viz/i18n';
+import { button, buttonRow, element, numberDialog, row, setLevel } from 'srf-viz/util';
 
 const params = new URL(import.meta.url).searchParams;
 const NAME = params.get('status') || 'Picam';
@@ -33,16 +33,26 @@ const STYLE = `
 @media (max-width: 900px) { .picam-body { flex-direction:column; } .picam-graphs { border-left:none; border-top:1px solid #263041; } }
 `;
 
-export function init(host) {
+type Diagnostics = SrfViz.Messages[10];
+type Image = SrfViz.Messages[17];
+type Results = { results?: { successful: boolean; reason?: string }[] };
+type PicamHost = {
+  onTopic(name: 'diagnostics', callback: (message: Diagnostics) => void): () => void;
+  onTopic(name: string, callback: (image: Image) => void): () => void;
+  rpc(method: 'params/set', params: { node: string; parameters: Record<string, unknown> }): Promise<Results>;
+  getParameters(node: string, names: string[]): Promise<{ values?: Record<string, number> }>;
+} & Parameters<HTMLElementTagNameMap['srf-topic-picker']['start']>[0];
+
+function picam(host: PicamHost) {
   // ---- the camera's last status: the panel, the tab and its notice all read it here ----
-  let latest = null;
+  let latest: Diagnostics['status'][number] | null = null;
   let at = 0;
   const fresh = () => !!latest && performance.now() - at <= NO_DATA;
-  const get = (key) => (latest?.values || []).find((entry) => entry.key === key)?.value ?? '-';
-  const set = async (parameter, value, label, said) => {
+  const get = (key: string) => (latest?.values || []).find((entry) => entry.key === key)?.value ?? '-';
+  const set = async (parameter: string, value: unknown, label: SrfViz.Said, said: SrfViz.Said) => {
     const r = await host.rpc('params/set', { node: NODE, parameters: { [parameter]: value } })
-      .catch((error) => ({ results: [{ successful: false, reason: error.message }] }));
-    const result = (r.results || [])[0] || {};
+      .catch((error): Results => ({ results: [{ successful: false, reason: error.message }] }));
+    const result: Partial<NonNullable<Results['results']>[number]> = (r.results || [])[0] || {};
     host.toast?.(t((tr) => `${tr(label)}: ${result.successful ? tr(said) : result.reason || tr('picam-srf.picam.failed_2')}`));
     return !!result.successful;
   };
@@ -98,11 +108,12 @@ export function init(host) {
   };
 
   // Pictures are heavy on Wi-Fi: received only while this tab is to be seen, the jpeg first
-  let topics = {};  // compressed, raw
-  let receiving = null;  // 'compressed' · 'raw' · null
-  let imageAt = 0, images = 0, countedAt = null, size = '', drawing = false;
+  type Kind = 'compressed' | 'raw';
+  let topics = {} as Record<Kind, string>;
+  let receiving: Kind | null = null;
+  let imageAt = 0, images = 0, countedAt: number | null = null, size = '', drawing = false;
   const receive = () => {
-    const on = (key) => !['off', '-'].includes(get(key));
+    const on = (key: string) => !['off', '-'].includes(get(key));
     const wanted = !view.panel.classList.contains('active') || !fresh() ? null : on('compressed_rate') ? 'compressed' : on('raw_rate') ? 'raw' : null;
     if (wanted) {  // the RealSense Camera tab (realsense_srf) unsubscribes what it does not show itself: say again what this tab needs
       if (wanted !== receiving || performance.now() - imageAt > 2000) {
@@ -116,11 +127,11 @@ export function init(host) {
     receiving = wanted;
   };
   new MutationObserver(receive).observe(view.panel, { attributes: true, attributeFilter: ['class'] });
-  async function draw(image) {
+  async function draw(image: Image) {
     if (image.encoding === 'jpeg') {
       const bitmap = await createImageBitmap(new Blob([image.data], { type: 'image/jpeg' }));
       if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) { canvas.width = bitmap.width; canvas.height = bitmap.height; }
-      canvas.getContext('2d').drawImage(bitmap, 0, 0);
+      canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
       bitmap.close();
     } else if (image.encoding === 'rgb8') {
       const { width, height, data, step } = image, pixels = new ImageData(width, height);
@@ -128,10 +139,10 @@ export function init(host) {
         pixels.data[to] = data[from++]; pixels.data[to + 1] = data[from++]; pixels.data[to + 2] = data[from++]; pixels.data[to + 3] = 255;
       }
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-      canvas.getContext('2d').putImageData(pixels, 0, 0);
+      canvas.getContext('2d')!.putImageData(pixels, 0, 0);
     }
   }
-  const onImage = (image) => {
+  const onImage = (image: Image) => {
     ++images;
     imageAt = performance.now();
     size = `${image.width}×${image.height}`;
@@ -140,8 +151,8 @@ export function init(host) {
     drawing = true;
     draw(image).catch(() => {}).finally(() => { drawing = false; });
   };
-  let stops = [];
-  const listen = (compressed) => {
+  let stops: (() => void)[] = [];
+  const listen = (compressed: string) => {
     if (receiving) host.rpc('topic/unsubscribe', { name: topics[receiving] }).catch(() => {});
     receiving = null;
     for (const stop of stops) stop();
@@ -160,11 +171,11 @@ export function init(host) {
   // Why there is no picture, and what to do about it ('' = all is well)
   const trouble = () => {
     if (!fresh()) return t('picam-srf.common.sends_no_values_check_that', NAME, NODE);
-    if (get('connected') !== 'true') return t('picam-srf.common.is_not_connected', NAME, latest.message);
+    if (get('connected') !== 'true') return t('picam-srf.common.is_not_connected', NAME, latest!.message);
     if (STREAMS.every(([key]) => get(key) === 'off')) return t('picam-srf.common.the_picture_is_off_turn');
     if (performance.now() - imageAt <= NO_DATA) return '';
     if (picker.available === false && receiving === 'compressed') return t('picam-srf.picam.nobody_publishes_now_choose_another', picker.topic, 'Picam');
-    return latest.level > 0 ? latest.message : t('picam-srf.picam.waiting_for_a_picture');
+    return latest!.level > 0 ? latest!.message : t('picam-srf.picam.waiting_for_a_picture');
   };
   const show = () => {
     receive();
@@ -178,7 +189,7 @@ export function init(host) {
       now.textContent = '';
       return;
     }
-    setLevel(status, latest.message || '-', LEVELS[Math.min(latest.level, 2)]);
+    setLevel(status, latest!.message || '-', LEVELS[Math.min(latest!.level, 2)]);
     STREAMS.forEach(([key, , label], i) => {
       const off = get(key) === 'off';
       setLevel(rates[i], off ? t('picam-srf.picam.off') : `${get(key)} Hz`);
@@ -188,7 +199,7 @@ export function init(host) {
     setLevel(dropped, t('picam-srf.common.late', get('dropped_frames'), get('late_frames')));
     setLevel(exposure, t('picam-srf.common.ms_gain', get('exposure_ms'), get('analogue_gain')));
     setLevel(age, t('picam-srf.common.s_connected', get('image_age'), get('connected')));
-    now.textContent = [latest.message, reason ? '' : size, receiving === 'raw' ? 'raw' : ''].filter(Boolean).join(' · ');
+    now.textContent = [latest!.message, reason ? '' : size, receiving === 'raw' ? 'raw' : ''].filter(Boolean).join(' · ');
   };
   host.onTopic('diagnostics', (message) => {
     for (const item of (message.status || [])) {
@@ -199,7 +210,7 @@ export function init(host) {
       const got = receiving && countedAt !== null && stamp > countedAt ? images / (stamp - countedAt) : NaN;
       images = 0;
       countedAt = receiving ? stamp : null;
-      cells.fps.push(stamp, [Number(get('camera_fps')), sent, got]);
+      cells.fps.push(stamp, [Number(get('camera_fps')), sent!, got]);
       cells.age.push(stamp, [Number(get('image_age')) * 1000]);
       cells.exposure.push(stamp, [Number(get('exposure_ms'))]);
       show();
@@ -209,3 +220,5 @@ export function init(host) {
   setInterval(show, 1000);
   show();
 }
+
+export const plugins = { picam };
