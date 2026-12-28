@@ -4,34 +4,17 @@
 //   Right panel "Picam": status, message, camera, rates, dropped images, exposure, the topic to read, then jpeg_quality and one on/off button per topic
 //     (the node's enable_* parameters through params/set; the state comes back in the same status).
 // Module URL options: ?status=<diagnostics name> · ?node=<PicamNode> · ?image=<jpeg topic> (the raw one: without /compressed)
-import { say, t } from 'srf-viz/i18n';
-import { button, buttonRow, element, numberDialog, row, setLevel } from 'srf-viz/util';
+import { t } from 'srf-viz/i18n';
+import { numberDialog } from 'srf-viz/util';
+import definePicam, { STREAMS, type Picam } from './Picam.ts';
+import definePicamView, { type PicamView } from './PicamView.ts';
 
 const params = new URL(import.meta.url).searchParams;
 const NAME = params.get('status') || 'Picam';
 const NODE = params.get('node') || 'picam';
 const IMAGE_TOPIC = params.get('image') || 'camera/image_raw/compressed';
 const KIND_IMAGE = 17;
-const LEVELS = ['ok', 'warn', 'bad'];
 const NO_DATA = 3000;  // ms
-const STREAMS = [  // [diagnostics key ("off" when switched off), parameter, label]
-  ['compressed_rate', 'enable_compressed', 'jpeg'],
-  ['raw_rate', 'enable_raw', 'raw'],
-];
-
-const STYLE = `
-.picam-tab { position:absolute; inset:0; display:flex; flex-direction:column; background:#0b0f15; }
-.picam-bar { flex:none; display:flex; align-items:center; gap:14px; padding:8px 12px; background:#121821; border-bottom:1px solid #263041; color:#8e9bb0; font-size:12px; }
-.picam-bar .title { color:#e8eef8; font-weight:600; white-space:nowrap; }
-.picam-bar .now { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.picam-body { flex:1; min-height:0; display:flex; }
-.picam-stage { flex:3; min-width:0; position:relative; background:#000; }
-.picam-stage canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
-.picam-stage .empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:12px 40px; color:#667286; font-size:13px; text-align:center; }
-.picam-stage .empty[hidden] { display:none; }
-.picam-graphs { flex:2; min-width:0; display:flex; border-left:1px solid #263041; }
-@media (max-width: 900px) { .picam-body { flex-direction:column; } .picam-graphs { border-left:none; border-top:1px solid #263041; } }
-`;
 
 type Diagnostics = SrfViz.Messages[10];
 type Image = SrfViz.Messages[17];
@@ -59,47 +42,26 @@ function picam(host: PicamHost) {
 
   // ---- right panel: status, then the settings ----
   const body = host.addPanel('Picam');
-  const status = row(body, t('picam-srf.picam.status'));
-  const camera = row(body, t('picam-srf.common.camera'));
-  const rates = STREAMS.map(([, , label]) => row(body, label));
-  const dropped = row(body, t('picam-srf.common.dropped'));
-  const exposure = row(body, t('picam-srf.common.exposure'));
-  const age = row(body, t('picam-srf.common.image_age'));
-  for (const node of [camera, ...rates]) node.style.fontWeight = '600';
   const ask = numberDialog(body);
-  const buttons = buttonRow(body);
-  const toggles = STREAMS.map(([key, param, label]) => {
-    const b = button(buttons, label, async () => {
-      const next = get(key) === 'off';
-      b.disabled = true;
-      await set(param, next, label, next ? t('picam-srf.picam.on') : t('picam-srf.picam.off'));
-      b.disabled = false;
-    });
-    say(b, t('picam-srf.picam.parameter_2', NODE, param), 'title');
-    return b;
-  });
-  say(button(buttons, t('picam-srf.picam.jpeg_quality'), async () => {
+  const panel = document.createElement(definePicam(window)) as Picam;
+  panel.about = NAME;
+  panel.node = NODE;
+  panel.toggle = (stream) => {
+    const [key, param, label] = STREAMS[stream], next = get(key) === 'off';
+    return set(param, next, label, next ? t('picam-srf.picam.on') : t('picam-srf.picam.off'));
+  };
+  panel.quality = async () => {
     const now = await host.getParameters(NODE, ['jpeg_quality']).catch(() => null);
     const value = await ask('jpeg_quality (1 – 100)', now?.values?.jpeg_quality ?? '-');
     if (value !== null) await set('jpeg_quality', Math.round(value), t('picam-srf.picam.jpeg_quality'), String(Math.round(value)));
-  }), t('picam-srf.picam.parameter_2', NODE, 'jpeg_quality'), 'title');
+  };
 
   // ---- main tab: the picture and the graphs ----
-  if (!document.getElementById('picam-style')) {
-    const style = element('style', '', STYLE);
-    style.id = 'picam-style';
-    document.head.append(style);
-  }
   const view = host.addView({ id: 'picam', title: 'Picam' });
-  const tab = element('div', 'picam-tab'), bar = element('div', 'picam-bar'), now = element('span', 'now'), content = element('div', 'picam-body');
-  const stage = element('div', 'picam-stage'), canvas = element('canvas'), empty = element('div', 'empty'), graphs = element('div', 'picam-graphs');
-  stage.append(canvas, empty);
-  content.append(stage, graphs);
-  tab.append(bar, content);
-  view.panel.append(tab);
+  const tab = document.createElement(definePicamView(window)) as PicamView;
   const chart = document.createElement('srf-time-chart');
-  graphs.append(chart);
-  bar.append(element('span', 'title', 'Picam'), now, chart.controls);
+  tab.chart = chart;
+  view.panel.append(tab);
   const cells = {
     fps: chart.cell({ title: t('picam-srf.picam.images_per_second'), unit: 'fps', lines: [{ name: t('picam-srf.common.camera'), color: '#cdd6e4' }, { name: t('picam-srf.common.sent'), color: '#f0b35a' }, { name: t('picam-srf.picam.received_here'), color: '#2fa8b5' }], gap: 3, minRange: 10, floor: 0, digits: 1 }),
     age: chart.cell({ title: t('picam-srf.picam.image_age_on_the_robot'), unit: 'ms', lines: [{ name: '', color: '#cdd6e4' }], gap: 3, minRange: 50, floor: 0, digits: 0 }),
@@ -130,16 +92,14 @@ function picam(host: PicamHost) {
   async function draw(image: Image) {
     if (image.encoding === 'jpeg') {
       const bitmap = await createImageBitmap(new Blob([image.data], { type: 'image/jpeg' }));
-      if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) { canvas.width = bitmap.width; canvas.height = bitmap.height; }
-      canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+      tab.draw(bitmap);
       bitmap.close();
     } else if (image.encoding === 'rgb8') {
       const { width, height, data, step } = image, pixels = new ImageData(width, height);
       for (let y = 0, to = 0; y < height; ++y) for (let x = 0, from = y * step; x < width; ++x, to += 4) {
         pixels.data[to] = data[from++]; pixels.data[to + 1] = data[from++]; pixels.data[to + 2] = data[from++]; pixels.data[to + 3] = 255;
       }
-      if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-      canvas.getContext('2d')!.putImageData(pixels, 0, 0);
+      tab.draw(pixels);
     }
   }
   const onImage = (image: Image) => {
@@ -165,7 +125,8 @@ function picam(host: PicamHost) {
   const picker = document.createElement('srf-topic-picker');
   picker.start(host, { label: t('picam-srf.picam.image_topic'), type: 'sensor_msgs/Image', kind: KIND_IMAGE, topic: IMAGE_TOPIC, key: 'picam.image', qos: 'sensor',
     onChange: (topic) => { chart.clear(); listen(topic); } });
-  buttons.before(picker);
+  panel.picker = picker;
+  body.append(panel);
   listen(picker.topic);
 
   // Why there is no picture, and what to do about it ('' = all is well)
@@ -179,27 +140,9 @@ function picam(host: PicamHost) {
   };
   const show = () => {
     receive();
-    const reason = trouble();
-    empty.hidden = !reason;
-    say(empty, reason);
-    canvas.hidden = !!reason;
-    if (!fresh()) {
-      setLevel(status, t('picam-srf.picam.no_data_2', NAME));
-      for (const node of [camera, ...rates, dropped, exposure, age]) setLevel(node, '-');
-      now.textContent = '';
-      return;
-    }
-    setLevel(status, latest!.message || '-', LEVELS[Math.min(latest!.level, 2)]);
-    STREAMS.forEach(([key, , label], i) => {
-      const off = get(key) === 'off';
-      setLevel(rates[i], off ? t('picam-srf.picam.off') : `${get(key)} Hz`);
-      say(toggles[i], off ? t('picam-srf.picam.on_3', label) : t('picam-srf.picam.off_3', label));
-    });
-    setLevel(camera, `${get('camera')} · ${get('camera_fps')} fps`);
-    setLevel(dropped, t('picam-srf.common.late', get('dropped_frames'), get('late_frames')));
-    setLevel(exposure, t('picam-srf.common.ms_gain', get('exposure_ms'), get('analogue_gain')));
-    setLevel(age, t('picam-srf.common.s_connected', get('image_age'), get('connected')));
-    now.textContent = [latest!.message, reason ? '' : size, receiving === 'raw' ? 'raw' : ''].filter(Boolean).join(' · ');
+    const reason = trouble(), live = fresh();
+    panel.show(live ? latest : null);
+    tab.show(reason, live ? [latest!.message, reason ? '' : size, receiving === 'raw' ? 'raw' : ''].filter(Boolean).join(' · ') : '');
   };
   host.onTopic('diagnostics', (message) => {
     for (const item of (message.status || [])) {
