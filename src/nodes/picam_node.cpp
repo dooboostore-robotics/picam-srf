@@ -6,7 +6,6 @@
 
 #include "picam_srf/frame_encode.hpp"
 #include "srf_engine/msgs.hpp"
-#include "srf_engine/topic.hpp"
 #include "srf_engine/util/strings.hpp"
 
 namespace picam_srf {

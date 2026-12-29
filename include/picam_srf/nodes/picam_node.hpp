@@ -12,7 +12,6 @@
 
 #include "picam_srf/picam_base_hardware.hpp"
 #include "srf_engine/node.hpp"
-#include "srf_engine/time/timer.hpp"
 
 namespace picam_srf {
 

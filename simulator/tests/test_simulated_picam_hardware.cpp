@@ -18,7 +18,7 @@
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/parameter_rpc.hpp"
-#include "srf_engine/time/time.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 #include "srf_simulator/config/world_config.hpp"
 #include "srf_simulator/world.hpp"
 #include "test_framework.hpp"
