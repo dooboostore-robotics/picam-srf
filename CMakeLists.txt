@@ -57,6 +57,7 @@ if(PICAM_SRF_BUILD_TESTS)
     tests/test_capture_math.cpp
     tests/test_frame_encode.cpp
     tests/test_picam_node.cpp
+    tests/test_picam_lifecycle.cpp
     ${SRF_ENGINE_SOURCE_DIR}/tests/test_main.cpp)
   target_include_directories(picam_srf_tests PRIVATE ${SRF_ENGINE_SOURCE_DIR}/tests)
   target_link_libraries(picam_srf_tests PRIVATE picam_srf::picam_srf)

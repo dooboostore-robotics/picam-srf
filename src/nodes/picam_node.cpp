@@ -35,7 +35,7 @@ PicamNode::PicamNode(srf_engine::Context& context, std::unique_ptr<PicamBaseHard
 }
 
 PicamNode::PicamNode(srf_engine::Context& context, PicamBaseHardware& camera, std::string name, std::map<std::string, srf_engine::ParamValue> parameters)
-    : Node(context, std::move(name), std::move(parameters)), camera_(camera) {
+    : LifecycleNode(context, std::move(name), std::move(parameters)), camera_(camera) {
   const std::string camera_name = declare_parameter<std::string>("camera_name", "camera", read_only()).value();
   for (std::size_t kind = 0; kind < kKinds; ++kind) {
     enabled_[kind] = declare_parameter<bool>(std::string("enable_") + kNames[kind], kind == kCompressed);
@@ -50,19 +50,40 @@ PicamNode::PicamNode(srf_engine::Context& context, PicamBaseHardware& camera, st
   data_timeout_ = declare_parameter<double>("data_timeout", 1.0, positive);
   diagnostics_name_ = declare_parameter<std::string>("diagnostics_name", "Picam");
   reported_at_ = now();
-  thread_ = std::thread([this] { run(); });
   diagnostics_timer_ = create_timer(period, [this] { publish_diagnostics(); });
+  create_wall_timer(0.1, [this] { follow_device(there_, there_ ? "images come" : trouble()); });
+  autostart();
 }
 
-PicamNode::~PicamNode() {
+PicamNode::~PicamNode() { shutdown(); }
+
+PicamNode::CallbackReturn PicamNode::on_configure(const State&) {
+  closing_ = false;  // no thread runs yet
+  thread_ = std::thread([this] { run(); });
+  return CallbackReturn::SUCCESS;
+}
+
+PicamNode::CallbackReturn PicamNode::on_activate(const State&) {
+  if (there_) return CallbackReturn::SUCCESS;
+  set_reason(trouble());
+  return CallbackReturn::FAILURE;  // active with the first image
+}
+
+PicamNode::CallbackReturn PicamNode::on_cleanup(const State&) {
   {
     std::lock_guard<std::mutex> lock(mutex_);
     closing_ = true;
   }
   closed_.notify_all();
-  thread_.join();  // first: it publishes through this node
-  shutdown();
+  thread_.join();
   camera_.stop();
+  there_ = false;
+  return CallbackReturn::SUCCESS;
+}
+
+std::string PicamNode::trouble() const {
+  const std::string why = camera_.stats().trouble;
+  return !why.empty() ? why : camera_.is_connected() ? "waiting for the first image" : "opening the camera";
 }
 
 void PicamNode::run() {
@@ -79,6 +100,7 @@ void PicamNode::run() {
   bool stuck = false;     // opened again because no frame came: not alive before one does
   while (!closing_within(0.0)) {
     if (!camera_.is_connected()) {
+      there_ = false;
       camera_.connect();
       if (!camera_.is_connected()) {
         if (closing_within(kReopen)) return;
@@ -87,8 +109,9 @@ void PicamNode::run() {
       alive_at = now();
       if (!stuck) camera_alive();
     }
-    if (enabled_[kCompressed].value() || enabled_[kRaw].value()) {
-      if (auto image = camera_.wait_image(0.1)) publish_image(std::move(*image));
+    std::optional<PicamImage> image;
+    if (context().topics().node_active(name()) && (enabled_[kCompressed].value() || enabled_[kRaw].value())) {
+      image = camera_.wait_image(0.1);
     } else if (closing_within(0.1)) {
       return;
     }
@@ -98,10 +121,14 @@ void PicamNode::run() {
       alive_at = now();
       stuck = false;
       camera_alive();
+      there_ = true;
     } else if (now() - alive_at > kReopen) {
       stuck = true;
+      there_ = false;
       camera_.disconnect();  // and connect again, above
     }
+    if (there_) follow_device(true, "images come");  // here, not in the timer: the first image goes out too
+    if (image) publish_image(std::move(*image));
   }
 }
 

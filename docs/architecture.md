@@ -79,7 +79,9 @@ sequenceDiagram
 - A frame that cannot be encoded is left out without a message.
 - The stamp is the start of the frame, moved from the computer's monotonic clock to system time for each frame.
 
-There is no state machine: `diagnostics` is worked out anew each time from whether the camera is open, the last reason it was not, and the age of the last frame.
+The node itself is a `LifecycleNode`: `active` from the first image on a connection, `inactive` while there is no connection, and `inactive` for as long as a person switched it off. A camera that sends nothing any more is opened again, and is `inactive` until an image comes.
+
+`diagnostics` is worked out anew each time from whether the camera is open, the last reason it was not, and the age of the last frame.
 
 | Level | Message |
 |---|---|

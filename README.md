@@ -31,7 +31,7 @@ running 14 tests
 [ OK ] picam_node_opens_a_silent_camera_again
 [ OK ] picam_node_camera_name_prefixes_topics_and_frame
 [ OK ] picam_node_ends_quickly
-all tests passed (8 ran)
+all tests passed (9 ran)
 ```
 
 [Getting started](#getting-started) lists what to install first. For the camera itself see [On the Raspberry Pi](#on-the-raspberry-pi).
@@ -173,7 +173,7 @@ You should see `100% tests passed, 0 tests failed out of 1` (`picam_srf_tests`: 
 SRF_TEST_FILTER=picam_node ./build/picam_srf_tests
 ```
 
-This runs `PicamNode` on a stand-in for the camera ([tests/fake_picam.hpp](tests/fake_picam.hpp)) and checks that it publishes JPEG with the sensor's time, switches topics while it runs, drops late images, says what is wrong and opens a silent camera again. You should see eight `[ OK ] picam_node_…` lines and `all tests passed (8 ran)`. With a camera, follow [On the Raspberry Pi](#on-the-raspberry-pi) and create the node as shown in [Use it in your srf project](#use-it-in-your-srf-project).
+This runs `PicamNode` on a stand-in for the camera ([tests/fake_picam.hpp](tests/fake_picam.hpp)) and checks that it publishes JPEG with the sensor's time, switches topics while it runs, drops late images, says what is wrong and opens a silent camera again. You should see nine `[ OK ] picam_node_…` lines and `all tests passed (9 ran)`. With a camera, follow [On the Raspberry Pi](#on-the-raspberry-pi) and create the node as shown in [Use it in your srf project](#use-it-in-your-srf-project).
 
 ### 7. Use it in your project
 
@@ -257,6 +257,8 @@ picam_srf::PicamNode camera(context, std::make_unique<picam_srf::PicamHardware>(
 | `analogue_gain` | `1.0` | With `exposure_time` only |
 
 The node publishes its health on `diagnostics` once a second: connected, camera (sensor, size, sensor mode), camera_fps, compressed_rate · raw_rate (Hz, or `off`), dropped_frames, late_frames, exposure_ms, analogue_gain, image_age (s).
+
+`PicamNode` has states ([lifecycle](https://github.com/dooboostore-robotics/srf-engine/blob/main/docs/lifecycle.md)): `active` with the first image, `inactive` while there is no connection, and `active` again when the data is back. `picam/change_state` with `deactivate` stops all its topics and keeps the camera open, `cleanup` closes the camera; a node a person deactivated stays off until a person activates it. No app needs to do anything.
 
 The node publishes **no TF**: the robot's URDF says where `camera_optical_frame` is.
 

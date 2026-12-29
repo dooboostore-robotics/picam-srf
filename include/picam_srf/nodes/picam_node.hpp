@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +12,7 @@
 #include <thread>
 
 #include "picam_srf/picam_base_hardware.hpp"
-#include "srf_engine/node.hpp"
+#include "srf_engine/lifecycle/lifecycle_node.hpp"
 
 namespace picam_srf {
 
@@ -22,6 +23,9 @@ namespace picam_srf {
 // Hand it the real PicamHardware (owned) or any PicamBaseHardware, e.g. a stand-in (borrowed). Size, fps and exposure belong to the
 // device: PicamHardware::Options.
 //
+// States (LifecycleNode, srf-engine docs/lifecycle.md): configure opens the camera, active publishes, cleanup closes it. It starts by itself.
+// Active with the first data of a connection, inactive while there is no connection — unless a person deactivated it: then it stays off.
+//
 // Parameters:
 //   enable_compressed true, enable_raw false — switch at run time through <node>/set_parameters. What is off is not encoded
 //   either; the camera keeps running, so that it is back at once
@@ -30,7 +34,7 @@ namespace picam_srf {
 //   raw_topic "<camera_name>/image_raw", frame_id "<camera_name>_optical_frame"
 // Changeable:
 //   jpeg_quality 70, diagnostics_period 1.0 s, data_timeout 1.0 s, diagnostics_name "Picam"
-class PicamNode final : public srf_engine::Node {
+class PicamNode final : public srf_engine::LifecycleNode {
  public:
   PicamNode(srf_engine::Context& context, std::unique_ptr<PicamBaseHardware> camera, std::string name = "picam",
             std::map<std::string, srf_engine::ParamValue> parameters = {});
@@ -39,6 +43,10 @@ class PicamNode final : public srf_engine::Node {
   ~PicamNode() override;
 
  private:
+  CallbackReturn on_configure(const State& previous) override;
+  CallbackReturn on_activate(const State& previous) override;
+  CallbackReturn on_cleanup(const State& previous) override;
+  [[nodiscard]] std::string trouble() const;
   static constexpr std::size_t kKinds = 2;  // compressed, raw
 
   void run();  // the camera's thread
@@ -62,6 +70,7 @@ class PicamNode final : public srf_engine::Node {
   };
   std::mutex mutex_;
   std::condition_variable closed_;
+  std::atomic<bool> there_{false};  // images come
   bool closing_ = false;       // (mutex_)
   Counts counts_;              // (mutex_)
   Counts reported_;            // (timer)

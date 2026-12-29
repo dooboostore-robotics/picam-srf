@@ -11,6 +11,7 @@ Not yet tried with a real Raspberry Pi: tested against a stand-in camera and lib
 
 ### Changed
 
+- `PicamNode` is a `LifecycleNode` (srf-engine): active with the first image, inactive while there is no connection, and it can be switched off with `picam/change_state`. It starts by itself as before.
 - **Breaking**: one pattern for the names of all drivers: `PicamCamera` → `PicamBaseHardware`, `PicamDevice` → `PicamHardware`, `SimulatedPicam` → `SimulatedPicamHardware`, and their files likewise (`..._hardware`, `..._sensor`); the folder `sim/` is `simulator/` (`picam_srf/simulator/`, target `picam_srf::simulator`, namespace `simulator`); target `picam_srf::device` is `picam_srf::hardware`, CMake option `PICAM_SRF_BUILD_HARDWARE`.
 - The web plugin is written in TypeScript with SWC (`viz/web/front/*.ts`) and built into one file, `artifacts/viz/web/picam_srf.js`, served as `/picam_srf.js` (was `/plugins/picam.js`). It looks and works as before, and needs a srf-viz that serves `/swc.js`.
 - Qt: the switch of the camera and the JPEG quality do not hold up the window while the robot does not answer.

@@ -31,7 +31,7 @@ running 14 tests
 [ OK ] picam_node_opens_a_silent_camera_again
 [ OK ] picam_node_camera_name_prefixes_topics_and_frame
 [ OK ] picam_node_ends_quickly
-all tests passed (8 ran)
+all tests passed (9 ran)
 ```
 
 먼저 깔 것은 [시작하기](#시작하기)에 있다. 카메라는 [라즈베리파이에서 할 일](#라즈베리파이에서-할-일)을 본다.
@@ -173,7 +173,7 @@ ctest --test-dir build --output-on-failure
 SRF_TEST_FILTER=picam_node ./build/picam_srf_tests
 ```
 
-`PicamNode` 를 카메라 대역 ([tests/fake_picam.hpp](tests/fake_picam.hpp)) 으로 돌린다. 센서의 시각이 붙은 JPEG 을 내는지, 도는 동안 켜고 꺼지는지, 늦은 영상을 버리는지, 무엇이 잘못됐는지 알려 주는지, 조용해진 카메라를 다시 여는지 확인한다. `[ OK ] picam_node_…` 여덟 줄과 `all tests passed (8 ran)` 이 나와야 한다. 카메라가 있으면 [라즈베리파이에서 할 일](#라즈베리파이에서-할-일)을 따라 하고, [srf 프로젝트에서 사용하기](#srf-프로젝트에서-사용하기)에 나온 대로 노드를 만든다.
+`PicamNode` 를 카메라 대역 ([tests/fake_picam.hpp](tests/fake_picam.hpp)) 으로 돌린다. 센서의 시각이 붙은 JPEG 을 내는지, 도는 동안 켜고 꺼지는지, 늦은 영상을 버리는지, 무엇이 잘못됐는지 알려 주는지, 조용해진 카메라를 다시 여는지 확인한다. `[ OK ] picam_node_…` 아홉 줄과 `all tests passed (9 ran)` 이 나와야 한다. 카메라가 있으면 [라즈베리파이에서 할 일](#라즈베리파이에서-할-일)을 따라 하고, [srf 프로젝트에서 사용하기](#srf-프로젝트에서-사용하기)에 나온 대로 노드를 만든다.
 
 ### 7. 내 프로젝트에서 사용하기
 
@@ -257,6 +257,8 @@ picam_srf::PicamNode camera(context, std::make_unique<picam_srf::PicamHardware>(
 | `analogue_gain` | `1.0` | `exposure_time` 을 줄 때만 |
 
 노드는 자기 상태를 1초마다 `diagnostics` 로 낸다: connected, camera (센서, 크기, 센서 모드), camera_fps, compressed_rate · raw_rate (Hz, 끄면 `off`), dropped_frames, late_frames, exposure_ms, analogue_gain, image_age (s).
+
+`PicamNode` 에는 상태가 있다 ([lifecycle](https://github.com/dooboostore-robotics/srf-engine/blob/main/docs/lifecycle_KO.md)): 영상이 처음 오면 `active`, 연결이 없는 동안 `inactive`, 다시 오면 다시 `active` 다. `picam/change_state` 에 `deactivate` 를 주면 카메라를 연 채 토픽을 모두 멈추고, `cleanup` 은 카메라를 닫는다. 사람이 끈 노드는 사람이 켤 때까지 꺼져 있다. 앱이 할 일은 없다.
 
 노드는 **TF 를 내지 않는다**: `camera_optical_frame` 의 자리는 로봇의 URDF 가 정한다.
 
