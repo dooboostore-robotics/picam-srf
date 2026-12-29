@@ -8,10 +8,10 @@
 #include <string>
 #include <utility>
 
-#include "picam_srf/picam_camera.hpp"
+#include "picam_srf/picam_base_hardware.hpp"
 
 // A stand-in for the camera: hands out the frames the test shows it. Like the real one it keeps only the newest.
-class FakePicam final : public picam_srf::PicamCamera {
+class FakePicam final : public picam_srf::PicamBaseHardware {
  public:
   void start() override { connect(); }
   void stop() override { disconnect(); }

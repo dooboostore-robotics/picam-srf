@@ -1,4 +1,4 @@
-#include "picam_srf/picam_device.hpp"
+#include "picam_srf/picam_hardware.hpp"
 
 #include <libcamera/libcamera.h>
 #include <sys/mman.h>
@@ -54,7 +54,7 @@ double seconds(std::chrono::system_clock::time_point time) { return std::chrono:
 
 }  // namespace
 
-struct PicamDevice::Impl {
+struct PicamHardware::Impl {
   explicit Impl(Options value) : options(std::move(value)) {}
 
   std::string open();  // "" = running, otherwise what is wrong
@@ -91,7 +91,7 @@ struct PicamDevice::Impl {
   PicamStats stats;                     // (mutex)
 };
 
-std::string PicamDevice::Impl::open() {
+std::string PicamHardware::Impl::open() {
   if (options.width <= 0 || options.height <= 0 || !(options.fps > 0.0)) return "width, height and fps must be above 0";
   cameras = acquire_manager();
   if (cameras == nullptr) return "libcamera does not start - see its messages in the log";
@@ -171,7 +171,7 @@ std::string PicamDevice::Impl::open() {
   return {};
 }
 
-void PicamDevice::Impl::close() {
+void PicamHardware::Impl::close() {
   connected = false;
   if (camera) {
     if (started) camera->stop();  // gives all requests back first
@@ -195,7 +195,7 @@ void PicamDevice::Impl::close() {
   cameras = nullptr;
 }
 
-void PicamDevice::Impl::completed(libcamera::Request* request) {
+void PicamHardware::Impl::completed(libcamera::Request* request) {
   if (request->status() == libcamera::Request::RequestCancelled) return;  // stopping
   const auto steady = std::chrono::steady_clock::now();
   const auto system = std::chrono::system_clock::now();
@@ -222,7 +222,7 @@ void PicamDevice::Impl::completed(libcamera::Request* request) {
   if (back != nullptr && connected) queue_again(back);  // not while close() stops the camera
 }
 
-void PicamDevice::Impl::lost() {
+void PicamHardware::Impl::lost() {
   {
     std::lock_guard<std::mutex> lock(mutex);
     stats.trouble = "the camera was disconnected";
@@ -231,13 +231,13 @@ void PicamDevice::Impl::lost() {
   arrived.notify_one();
 }
 
-PicamDevice::PicamDevice() : PicamDevice(Options{}) {}
+PicamHardware::PicamHardware() : PicamHardware(Options{}) {}
 
-PicamDevice::PicamDevice(Options options) : impl_(std::make_unique<Impl>(std::move(options))) {}
+PicamHardware::PicamHardware(Options options) : impl_(std::make_unique<Impl>(std::move(options))) {}
 
-PicamDevice::~PicamDevice() { impl_->close(); }
+PicamHardware::~PicamHardware() { impl_->close(); }
 
-void PicamDevice::connect() {
+void PicamHardware::connect() {
   if (impl_->connected) return;
   impl_->close();  // what is left of a lost camera
   std::string trouble = impl_->open();
@@ -246,11 +246,11 @@ void PicamDevice::connect() {
   impl_->stats.trouble = std::move(trouble);
 }
 
-void PicamDevice::disconnect() { impl_->close(); }
+void PicamHardware::disconnect() { impl_->close(); }
 
-bool PicamDevice::is_connected() const { return impl_->connected; }
+bool PicamHardware::is_connected() const { return impl_->connected; }
 
-std::optional<PicamImage> PicamDevice::wait_image(double timeout) {
+std::optional<PicamImage> PicamHardware::wait_image(double timeout) {
   libcamera::Request* request = nullptr;
   PicamImage image;
   {
@@ -271,7 +271,7 @@ std::optional<PicamImage> PicamDevice::wait_image(double timeout) {
   return image;
 }
 
-PicamStats PicamDevice::stats() const {
+PicamStats PicamHardware::stats() const {
   std::lock_guard<std::mutex> lock(impl_->mutex);
   return impl_->stats;
 }

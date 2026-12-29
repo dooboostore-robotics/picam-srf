@@ -10,7 +10,7 @@
 #include <string>
 #include <thread>
 
-#include "picam_srf/picam_camera.hpp"
+#include "picam_srf/picam_base_hardware.hpp"
 #include "srf_engine/node.hpp"
 #include "srf_engine/time/timer.hpp"
 
@@ -20,8 +20,8 @@ namespace picam_srf {
 // it stops), publishes its images — <camera_name>/image_raw/compressed (Image "jpeg"), <camera_name>/image_raw (Image "rgb8") —
 // stamped with the time the sensor took them, and its health on `diagnostics` (connected, camera, camera_fps, compressed_rate,
 // raw_rate, dropped_frames, late_frames, exposure_ms, analogue_gain, image_age).
-// Hand it the real PicamDevice (owned) or any PicamCamera, e.g. a stand-in (borrowed). Size, fps and exposure belong to the
-// device: PicamDevice::Options.
+// Hand it the real PicamHardware (owned) or any PicamBaseHardware, e.g. a stand-in (borrowed). Size, fps and exposure belong to the
+// device: PicamHardware::Options.
 //
 // Parameters:
 //   enable_compressed true, enable_raw false — switch at run time through <node>/set_parameters. What is off is not encoded
@@ -33,9 +33,9 @@ namespace picam_srf {
 //   jpeg_quality 70, diagnostics_period 1.0 s, data_timeout 1.0 s, diagnostics_name "Picam"
 class PicamNode final : public srf_engine::Node {
  public:
-  PicamNode(srf_engine::Context& context, std::unique_ptr<PicamCamera> camera, std::string name = "picam",
+  PicamNode(srf_engine::Context& context, std::unique_ptr<PicamBaseHardware> camera, std::string name = "picam",
             std::map<std::string, srf_engine::ParamValue> parameters = {});
-  PicamNode(srf_engine::Context& context, PicamCamera& camera, std::string name = "picam",
+  PicamNode(srf_engine::Context& context, PicamBaseHardware& camera, std::string name = "picam",
             std::map<std::string, srf_engine::ParamValue> parameters = {});
   ~PicamNode() override;
 
@@ -46,8 +46,8 @@ class PicamNode final : public srf_engine::Node {
   void publish_image(PicamImage image);
   void publish_diagnostics();
 
-  std::unique_ptr<PicamCamera> owned_;
-  PicamCamera& camera_;
+  std::unique_ptr<PicamBaseHardware> owned_;
+  PicamBaseHardware& camera_;
   std::array<srf_engine::Parameter<bool>, kKinds> enabled_;
   std::array<std::string, kKinds> topics_;
   std::string frame_id_;

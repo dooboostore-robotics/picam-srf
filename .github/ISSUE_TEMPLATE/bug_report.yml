@@ -13,7 +13,7 @@ body:
       label: Component
       options:
         - "PicamNode / parameters"
-        - "PicamDevice (libcamera)"
+        - "PicamHardware (libcamera)"
         - "Simulated camera"
         - "Viewer plugins"
         - "Documentation"

@@ -1,5 +1,5 @@
 #pragma once
-// A simulated Raspberry Pi camera: the same PicamCamera interface as the real device, fed by srf-simulator, so that the same
+// A simulated Raspberry Pi camera: the same PicamBaseHardware interface as the real device, fed by srf-simulator, so that the same
 // PicamNode runs on it.
 //   - As a simulator plugin (srf_simulator::SimPlugin) it finds the robot's CameraMount and the world's SceneSource, or a tool
 //     can attach() them directly. At each camera tick (simulation thread) it copies the scene and queues a render job;
@@ -15,13 +15,13 @@
 #include <thread>
 #include <vector>
 
-#include "picam_srf/picam_camera.hpp"
+#include "picam_srf/picam_base_hardware.hpp"
 #include "srf_simulator/mounts/camera_mount.hpp"
 #include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_simulator/render/scene_source.hpp"
 #include "srf_simulator/sim_plugin.hpp"
 
-namespace picam_srf::sim {
+namespace picam_srf::simulator {
 
 // Lens and sensor of a camera module: the horizontal field of view of the whole sensor (degrees) and its pixels, as Raspberry
 // Pi publishes them (raspberrypi.com/documentation › Camera › Hardware specifications; Module 1: the same table before it was
@@ -44,7 +44,7 @@ void set_lens(srf_simulator::render::Camera& camera, const Module& module);
 
 struct SimulatedPicamOptions {
   Module module = Module::v2();
-  int width = 640;  // as PicamDevice::Options
+  int width = 640;  // as PicamHardware::Options
   int height = 480;
   std::string urdf_path;                      // robot description (meshes + the camera's link)
   std::string urdf_text, urdf_dir;            // or the description text + the folder its mesh paths are relative to (used when urdf_text is set)
@@ -54,12 +54,12 @@ struct SimulatedPicamOptions {
   srf_simulator::render::Lighting lighting;
 };
 
-class SimulatedPicam final : public PicamCamera, public srf_simulator::SimPlugin {
+class SimulatedPicamHardware final : public PicamBaseHardware, public srf_simulator::SimPlugin {
  public:
-  explicit SimulatedPicam(SimulatedPicamOptions options);
-  ~SimulatedPicam() override;
-  SimulatedPicam(const SimulatedPicam&) = delete;
-  SimulatedPicam& operator=(const SimulatedPicam&) = delete;
+  explicit SimulatedPicamHardware(SimulatedPicamOptions options);
+  ~SimulatedPicamHardware() override;
+  SimulatedPicamHardware(const SimulatedPicamHardware&) = delete;
+  SimulatedPicamHardware& operator=(const SimulatedPicamHardware&) = delete;
 
   // srf_simulator::SimPlugin: needs the robot's CameraMount; draws the world's SceneSource when it has one
   void initialize(srf_simulator::SimHost& host, srf_simulator::RobotSlot& robot) override;
@@ -68,7 +68,7 @@ class SimulatedPicam final : public PicamCamera, public srf_simulator::SimPlugin
   void attach(srf_simulator::mounts::CameraMount& mount, const srf_simulator::render::SceneSource* scene, const srf_simulator::World* world = nullptr);
   void detach();
 
-  // PicamCamera
+  // PicamBaseHardware
   void start() override { connect(); }
   void stop() override { disconnect(); }
   void connect() override;
@@ -103,4 +103,4 @@ class SimulatedPicam final : public PicamCamera, public srf_simulator::SimPlugin
   PicamStats stats_;
 };
 
-}  // namespace picam_srf::sim
+}  // namespace picam_srf::simulator

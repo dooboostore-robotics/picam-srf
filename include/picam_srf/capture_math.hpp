@@ -4,7 +4,7 @@
 #include <optional>
 #include <vector>
 
-// The calculations of PicamDevice that need no libcamera.
+// The calculations of PicamHardware that need no libcamera.
 namespace picam_srf {
 
 struct SensorSize {

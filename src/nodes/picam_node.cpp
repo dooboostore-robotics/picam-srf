@@ -29,13 +29,13 @@ const srf_engine::msgs::rcl_interfaces::ParameterDescriptor& read_only() {
 bool positive(double value) { return value > 0.0; }
 }  // namespace
 
-PicamNode::PicamNode(srf_engine::Context& context, std::unique_ptr<PicamCamera> camera, std::string name,
+PicamNode::PicamNode(srf_engine::Context& context, std::unique_ptr<PicamBaseHardware> camera, std::string name,
                      std::map<std::string, srf_engine::ParamValue> parameters)
     : PicamNode(context, *camera, std::move(name), std::move(parameters)) {
   owned_ = std::move(camera);
 }
 
-PicamNode::PicamNode(srf_engine::Context& context, PicamCamera& camera, std::string name, std::map<std::string, srf_engine::ParamValue> parameters)
+PicamNode::PicamNode(srf_engine::Context& context, PicamBaseHardware& camera, std::string name, std::map<std::string, srf_engine::ParamValue> parameters)
     : Node(context, std::move(name), std::move(parameters)), camera_(camera) {
   const std::string camera_name = declare_parameter<std::string>("camera_name", "camera", read_only()).value();
   for (std::size_t kind = 0; kind < kKinds; ++kind) {

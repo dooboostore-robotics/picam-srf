@@ -1,4 +1,4 @@
-#include "picam_srf/sim/simulated_picam.hpp"
+#include "picam_srf/simulator/simulated_picam_hardware.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -9,7 +9,7 @@
 
 #include "srf_simulator/render/gpu_renderer.hpp"
 
-namespace picam_srf::sim {
+namespace picam_srf::simulator {
 
 namespace srender = srf_simulator::render;
 
@@ -25,7 +25,7 @@ void set_lens(srender::Camera& camera, const Module& module) {
   camera.cy = camera.height / 2.0;
 }
 
-SimulatedPicam::SimulatedPicam(SimulatedPicamOptions options)
+SimulatedPicamHardware::SimulatedPicamHardware(SimulatedPicamOptions options)
     : srf_simulator::SimPlugin({"picam_srf." + options.module.name, "Raspberry Pi camera " + options.module.name + " (sim)", "1.0", {"CameraMount"}}),
       options_(std::move(options)),
       robot_mesh_(options_.urdf_text.empty() ? std::make_unique<srender::RobotMesh>(options_.urdf_path)
@@ -34,33 +34,33 @@ SimulatedPicam::SimulatedPicam(SimulatedPicamOptions options)
   stats_.camera = options_.module.name + " " + std::to_string(options_.width) + "x" + std::to_string(options_.height) + " (sim)";
 }
 
-SimulatedPicam::~SimulatedPicam() {
+SimulatedPicamHardware::~SimulatedPicamHardware() {
   detach();
   disconnect();
 }
 
-void SimulatedPicam::initialize(srf_simulator::SimHost& host, srf_simulator::RobotSlot& robot) {
+void SimulatedPicamHardware::initialize(srf_simulator::SimHost& host, srf_simulator::RobotSlot& robot) {
   auto* mount = robot.mount<srf_simulator::mounts::CameraMount>();
   if (mount == nullptr) {
-    std::fprintf(stderr, "[picam_srf::sim] the robot has no CameraMount — the camera stays dark\n");
+    std::fprintf(stderr, "[picam_srf::simulator] the robot has no CameraMount — the camera stays dark\n");
     return;
   }
   attach(*mount, host.world_as<srender::SceneSource>(), &host.world());
 }
 
-void SimulatedPicam::attach(srf_simulator::mounts::CameraMount& mount, const srender::SceneSource* scene, const srf_simulator::World* world) {
+void SimulatedPicamHardware::attach(srf_simulator::mounts::CameraMount& mount, const srender::SceneSource* scene, const srf_simulator::World* world) {
   mount_ = &mount;
   scene_ = scene;
   world_ = world;
   mount.set_camera_callback(this, [this](double time) { take(time); });
 }
 
-void SimulatedPicam::detach() {
+void SimulatedPicamHardware::detach() {
   if (mount_ != nullptr) mount_->set_camera_callback(this, {});
   mount_ = nullptr;
 }
 
-void SimulatedPicam::connect() {
+void SimulatedPicamHardware::connect() {
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (connected_) return;
@@ -69,7 +69,7 @@ void SimulatedPicam::connect() {
   worker_ = std::thread([this] { draw(); });
 }
 
-void SimulatedPicam::disconnect() {
+void SimulatedPicamHardware::disconnect() {
   {
     std::lock_guard<std::mutex> lock(mutex_);
     connected_ = false;
@@ -80,12 +80,12 @@ void SimulatedPicam::disconnect() {
   if (worker_.joinable()) worker_.join();
 }
 
-bool SimulatedPicam::is_connected() const {
+bool SimulatedPicamHardware::is_connected() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return connected_;
 }
 
-void SimulatedPicam::take(double time) {
+void SimulatedPicamHardware::take(double time) {
   if (!is_connected()) return;
   Job job;
   if (scene_ != nullptr) {
@@ -119,7 +119,7 @@ void SimulatedPicam::take(double time) {
   changed_.notify_all();
 }
 
-void SimulatedPicam::draw() {
+void SimulatedPicamHardware::draw() {
   srender::Frame frame;
   std::unique_lock<std::mutex> lock(mutex_);
   while (true) {
@@ -143,15 +143,15 @@ void SimulatedPicam::draw() {
   }
 }
 
-std::optional<PicamImage> SimulatedPicam::wait_image(double timeout) {
+std::optional<PicamImage> SimulatedPicamHardware::wait_image(double timeout) {
   std::unique_lock<std::mutex> lock(mutex_);
   changed_.wait_for(lock, std::chrono::duration<double>(timeout), [this] { return !connected_ || image_.has_value(); });
   return std::exchange(image_, std::nullopt);
 }
 
-PicamStats SimulatedPicam::stats() const {
+PicamStats SimulatedPicamHardware::stats() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return stats_;
 }
 
-}  // namespace picam_srf::sim
+}  // namespace picam_srf::simulator

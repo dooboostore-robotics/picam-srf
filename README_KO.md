@@ -65,19 +65,19 @@ USB 카메라는 지원하지 않는다.
 | 계층 | 클래스 | 하는 일 |
 |---|---|---|
 | **노드** | `picam_srf::PicamNode` | **직접 만드는 건 이것 하나뿐이다.** 카메라를 자기 스레드에서 열고 (멈추면 다시 열고), 영상을 인코딩해 자기 상태와 함께 낸다. srf 파라미터로 설정한다. |
-| 장치 | `picam_srf::PicamDevice` | libcamera 로 여는 진짜 카메라. 크기 조절과 RGB 변환은 라즈베리파이의 영상 처리기가 하고, 노드가 달라고 할 때만 복사한다. |
-| 장치 인터페이스 | `picam_srf::PicamCamera` | 노드가 상대하는 것. 구현하면 대역을 꽂을 수 있다. |
-| 시뮬레이터 | `picam_srf::sim::SimulatedPicam` | srf-simulator 로 그리는 대역. 모듈마다 화각이 다르다. [시뮬레이터](#시뮬레이터) 참고. |
+| 장치 | `picam_srf::PicamHardware` | libcamera 로 여는 진짜 카메라. 크기 조절과 RGB 변환은 라즈베리파이의 영상 처리기가 하고, 노드가 달라고 할 때만 복사한다. |
+| 장치 인터페이스 | `picam_srf::PicamBaseHardware` | 노드가 상대하는 것. 구현하면 대역을 꽂을 수 있다. |
+| 시뮬레이터 | `picam_srf::simulator::SimulatedPicamHardware` | srf-simulator 로 그리는 대역. 모듈마다 화각이 다르다. [시뮬레이터](#시뮬레이터) 참고. |
 | 도우미 | `frame_encode.hpp`, `capture_math.hpp` | JPEG 인코딩 (libjpeg), 센서 모드 고르기와 시각 계산. 순수 함수이고 단위 테스트가 있다. |
 
-인터페이스 · 노드 · 도우미는 libcamera 없이 빌드되므로 어느 컴퓨터에서나 빌드하고 시험할 수 있다. `PicamDevice` 만 libcamera 가 필요하다.
+인터페이스 · 노드 · 도우미는 libcamera 없이 빌드되므로 어느 컴퓨터에서나 빌드하고 시험할 수 있다. `PicamHardware` 만 libcamera 가 필요하다.
 
 ## 흐름
 
 ```mermaid
 flowchart LR
     C["카메라 모듈<br/>CSI"] --> L["libcamera<br/>크기 · RGB"]
-    L --> D["PicamDevice<br/>최신 프레임"]
+    L --> D["PicamHardware<br/>최신 프레임"]
     D --> N["PicamNode<br/>JPEG"]
     S["시뮬레이터"] -.-> N
     N -->|image_raw/compressed<br/>image_raw| V["뷰어<br/>검출기"]
@@ -116,13 +116,13 @@ flowchart LR
 
 ```cpp
 #include "picam_srf/nodes/picam_node.hpp"
-#include "picam_srf/picam_device.hpp"
+#include "picam_srf/picam_hardware.hpp"
 
-picam_srf::PicamDevice::Options left, right;
+picam_srf::PicamHardware::Options left, right;
 right.camera = "1";
-picam_srf::PicamNode left_camera(context, std::make_unique<picam_srf::PicamDevice>(left), "picam_left",
+picam_srf::PicamNode left_camera(context, std::make_unique<picam_srf::PicamHardware>(left), "picam_left",
                                  {{"camera_name", std::string("left")}, {"diagnostics_name", std::string("Picam left")}});
-picam_srf::PicamNode right_camera(context, std::make_unique<picam_srf::PicamDevice>(right), "picam_right",
+picam_srf::PicamNode right_camera(context, std::make_unique<picam_srf::PicamHardware>(right), "picam_right",
                                   {{"camera_name", std::string("right")}, {"diagnostics_name", std::string("Picam right")}});
 ```
 
@@ -134,7 +134,7 @@ picam_srf::PicamNode right_camera(context, std::make_unique<picam_srf::PicamDevi
 
 ### 1. 준비물
 
-CMake 3.25 이상, C++20 컴파일러, git, zlib · zstd · libsodium (srf-engine 용), libjpeg. libcamera (0.2 이상) 는 선택이다: 진짜 카메라 (`picam_srf::device`) 만 필요로 한다.
+CMake 3.25 이상, C++20 컴파일러, git, zlib · zstd · libsodium (srf-engine 용), libjpeg. libcamera (0.2 이상) 는 선택이다: 진짜 카메라 (`picam_srf::hardware`) 만 필요로 한다.
 
 - **Ubuntu / Raspberry Pi OS** — 패키지 `build-essential`, `cmake`, `git`, `zlib1g-dev`, `libzstd-dev`, `libsodium-dev`, `libjpeg-dev`, 라즈베리파이에서는 `pkg-config` 와 `libcamera-dev` 도.
 - **macOS** — Xcode Command Line Tools, CMake, `zstd`, `libsodium`, `jpeg-turbo`. 진짜 카메라는 빠진다.
@@ -190,8 +190,8 @@ FetchContent_MakeAvailable(picam_srf)
 
 add_executable(my_robot main.cpp)
 target_link_libraries(my_robot PRIVATE picam_srf::picam_srf)
-if(TARGET picam_srf::device)              # libcamera 를 찾았을 때
-  target_link_libraries(my_robot PRIVATE picam_srf::device)
+if(TARGET picam_srf::hardware)              # libcamera 를 찾았을 때
+  target_link_libraries(my_robot PRIVATE picam_srf::hardware)
   target_compile_definitions(my_robot PRIVATE MY_ROBOT_HAS_PICAM=1)
 endif()
 ```
@@ -231,10 +231,10 @@ endif()
 
 ```cpp
 #include "picam_srf/nodes/picam_node.hpp"
-#include "picam_srf/picam_device.hpp"
+#include "picam_srf/picam_hardware.hpp"
 
-picam_srf::PicamDevice::Options options;  // 장치 기본값은 아래 표
-picam_srf::PicamNode camera(context, std::make_unique<picam_srf::PicamDevice>(options));
+picam_srf::PicamHardware::Options options;  // 장치 기본값은 아래 표
+picam_srf::PicamNode camera(context, std::make_unique<picam_srf::PicamHardware>(options));
 ```
 
 | 노드 파라미터 | 기본값 | 의미 |
@@ -248,7 +248,7 @@ picam_srf::PicamNode camera(context, std::make_unique<picam_srf::PicamDevice>(op
 | `diagnostics_period` / `data_timeout` | `1.0` / `1.0` s | 상태 보고 간격. 이만큼 영상이 없으면 상태가 경고다. 실행 중 변경 가능 |
 | `diagnostics_name` | `Picam` | `diagnostics` 상태에 쓰이는 이름. 실행 중 변경 가능 |
 
-| `PicamDevice::Options` | 기본값 | 의미 |
+| `PicamHardware::Options` | 기본값 | 의미 |
 |---|---|---|
 | `camera` | `"0"` | libcamera 목록의 번호 또는 id |
 | `width`, `height` | `640`, `480` | 영상 크기 |
@@ -262,7 +262,7 @@ picam_srf::PicamNode camera(context, std::make_unique<picam_srf::PicamDevice>(op
 
 | CMake 옵션 | 기본값 | 의미 |
 |---|---|---|
-| `PICAM_SRF_BUILD_DEVICE` | `ON` | pkg-config 로 libcamera (0.2 이상) 를 찾으면 `picam_srf::device` 를 빌드 |
+| `PICAM_SRF_BUILD_HARDWARE` | `ON` | pkg-config 로 libcamera (0.2 이상) 를 찾으면 `picam_srf::hardware` 를 빌드 |
 | `PICAM_SRF_BUILD_TESTS` | 최상위 프로젝트일 때 `ON` | 단위 테스트 빌드 |
 
 ### 왜 640×480, 15 fps 인가
@@ -332,21 +332,21 @@ target_link_libraries(my_viz_web PRIVATE picam_srf::viz_web)   # 또는 picam_sr
 
 ## 시뮬레이터
 
-`sim/` 에 [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) 용 카메라가 있다: `picam_srf::sim::SimulatedPicam` 이 `PicamCamera` 를 구현하므로 똑같은 `PicamNode` 가 시뮬레이션 시각으로 그 위에서 돈다.
+`simulator/` 에 [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) 용 카메라가 있다: `picam_srf::simulator::SimulatedPicamHardware` 이 `PicamBaseHardware` 를 구현하므로 똑같은 `PicamNode` 가 시뮬레이션 시각으로 그 위에서 돈다.
 
 ```cmake
-add_subdirectory(<path>/picam-srf/sim ${CMAKE_CURRENT_BINARY_DIR}/picam_srf_sim)  # srf-simulator 뒤에
-target_link_libraries(my_simulator PRIVATE picam_srf::sim)
+add_subdirectory(<path>/picam-srf/simulator ${CMAKE_CURRENT_BINARY_DIR}/picam_srf_simulator)  # srf-simulator 뒤에
+target_link_libraries(my_simulator PRIVATE picam_srf::simulator)
 ```
 
 ```cpp
 #include "picam_srf/nodes/picam_node.hpp"
-#include "picam_srf/sim/simulated_picam.hpp"
+#include "picam_srf/simulator/simulated_picam_hardware.hpp"
 
-picam_srf::sim::SimulatedPicamOptions options;
-options.module = picam_srf::sim::Module::v2();
+picam_srf::simulator::SimulatedPicamOptions options;
+options.module = picam_srf::simulator::Module::v2();
 options.urdf_path = "robot.urdf";  // camera_optical_frame 링크가 있어야 합니다. 이름이 다르면 options.link
-picam_srf::sim::SimulatedPicam sim_camera(options);  // simulator.add_plugin(...) 으로 붙이거나, CameraMount 에 attach()
+picam_srf::simulator::SimulatedPicamHardware sim_camera(options);  // simulator.add_plugin(...) 으로 붙이거나, CameraMount 에 attach()
 picam_srf::PicamNode camera(context, sim_camera);
 ```
 
@@ -373,8 +373,8 @@ picam_srf::PicamNode camera(context, sim_camera);
 | | |
 |---|---|
 | 카메라 대역으로 돌려 봄 | 노드, 뷰어 플러그인, 시뮬 카메라 |
-| PC 에서 libcamera 0.7.0 의 *가상* 카메라로 돌려 봄 | `PicamDevice` 의 열기, 받기, 멈추기, 다시 붙기, 한 프로그램에서 카메라 둘, 시각. 화소 형식은 바꿔서 했다 (가상 카메라에는 RGB 가 없음) |
-| 컴파일만 | `PicamDevice` 그대로, libcamera 0.2.0 (Ubuntu 24.04) 과 0.7.0 (Ubuntu 26.04), x86-64 |
+| PC 에서 libcamera 0.7.0 의 *가상* 카메라로 돌려 봄 | `PicamHardware` 의 열기, 받기, 멈추기, 다시 붙기, 한 프로그램에서 카메라 둘, 시각. 화소 형식은 바꿔서 했다 (가상 카메라에는 RGB 가 없음) |
+| 컴파일만 | `PicamHardware` 그대로, libcamera 0.2.0 (Ubuntu 24.04) 과 0.7.0 (Ubuntu 26.04), x86-64 |
 | 문서로만 | 진짜 라즈베리파이에 관한 모든 것: 센서 모드, 색 (빨강과 파랑이 바뀌지 않는지), 노출, CPU, 카메라 둘을 같이 쓰기 |
 
 ## 잰 값
@@ -384,10 +384,10 @@ picam_srf::PicamNode camera(context, sim_camera);
 ## 디렉터리 구조
 
 ```
-include/picam_srf/  picam_camera.hpp  picam_device.hpp  frame_encode.hpp  capture_math.hpp  nodes/picam_node.hpp
+include/picam_srf/  picam_base_hardware.hpp  picam_hardware.hpp  frame_encode.hpp  capture_math.hpp  nodes/picam_node.hpp
 src/                같은 짜임
 tests/              test_capture_math.cpp  test_frame_encode.cpp  test_picam_node.cpp  fake_picam.hpp  test_images.hpp
-sim/                srf-simulator 용 시뮬 카메라 — "시뮬레이터" 참고
+simulator/                srf-simulator 용 시뮬 카메라 — "시뮬레이터" 참고
 docs/               architecture.md
 viz/                뷰어 플러그인: core/ qt/ tui/ web/ tests/ — "뷰어 플러그인" 참고
 ```

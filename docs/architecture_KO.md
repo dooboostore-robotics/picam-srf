@@ -10,8 +10,8 @@
 flowchart LR
     CAM["카메라 모듈"] --> LC["libcamera"]
     LC --> DEV
-    SIM["SimulatedPicam"] -.-> RUN
-    subgraph DEVB["PicamDevice"]
+    SIM["SimulatedPicamHardware"] -.-> RUN
+    subgraph DEVB["PicamHardware"]
         DEV["가장 새 프레임,<br/>센서의 시각"]
     end
     subgraph N["PicamNode"]
@@ -26,9 +26,9 @@ flowchart LR
 | 부분 | 코드 | 하는 일 |
 |---|---|---|
 | 노드 | `PicamNode` | 파라미터, 카메라 스레드, 내기, `diagnostics` |
-| 인터페이스 | `PicamCamera` | 노드가 말을 거는 상대: `connect`, `wait_image`, `stats` |
-| 장치 | `PicamDevice` | libcamera: 센서 모드를 고르고, 프레임 속도와 노출을 정하고, 영상 메모리를 잇는다 |
-| 대역 | `picam_srf::sim::SimulatedPicam` | 같은 인터페이스. srf-simulator 가 그린다 |
+| 인터페이스 | `PicamBaseHardware` | 노드가 말을 거는 상대: `connect`, `wait_image`, `stats` |
+| 장치 | `PicamHardware` | libcamera: 센서 모드를 고르고, 프레임 속도와 노출을 정하고, 영상 메모리를 잇는다 |
+| 대역 | `picam_srf::simulator::SimulatedPicamHardware` | 같은 인터페이스. srf-simulator 가 그린다 |
 | 도움 함수 | `capture_math.hpp`, `frame_encode.hpp` | 화면이 잘리지 않는 센서 모드, 센서 시각 → 시스템 시각, JPEG |
 
 ## 스레드
@@ -36,11 +36,11 @@ flowchart LR
 | 스레드 | 도는 것 | 참고 |
 |---|---|---|
 | 카메라 스레드 | `PicamNode::run` | 노드마다 하나. 카메라를 열고, 프레임을 최대 0.1 초 기다려, 인코딩해서 낸다. 소멸자가 가장 먼저 이 스레드를 끝내고 기다린다 |
-| libcamera 의 것 | `PicamDevice::Impl::completed`, `lost` | 가장 새 프레임을 갖고, 앞의 것은 카메라에 돌려준다. 여기서는 아무것도 복사하지 않는다 |
+| libcamera 의 것 | `PicamHardware::Impl::completed`, `lost` | 가장 새 프레임을 갖고, 앞의 것은 카메라에 돌려준다. 여기서는 아무것도 복사하지 않는다 |
 | 노드 콜백 | 노드의 strand | 진단 타이머와 파라미터 바꾸기 |
-| 그리기 | `SimulatedPicam::draw` | 시뮬 카메라일 때만 |
+| 그리기 | `SimulatedPicamHardware::draw` | 시뮬 카메라일 때만 |
 
-한 프로그램의 `PicamDevice` 들은 libcamera `CameraManager` 하나를 같이 쓴다: libcamera 가 하나만 허락한다.
+한 프로그램의 `PicamHardware` 들은 libcamera `CameraManager` 하나를 같이 쓴다: libcamera 가 하나만 허락한다.
 
 ## 흐름
 
@@ -49,7 +49,7 @@ flowchart LR
 ```mermaid
 sequenceDiagram
     participant C as libcamera
-    participant D as PicamDevice
+    participant D as PicamHardware
     participant N as PicamNode
     participant V as 뷰어
     N->>D: connect()

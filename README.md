@@ -65,19 +65,19 @@ USB cameras are not supported.
 | Layer | Class | What it does |
 |---|---|---|
 | **Node** | `picam_srf::PicamNode` | **The one thing to create.** Opens the camera on its own thread (and again when it stops), encodes and publishes the pictures and its health. Configured through srf parameters. |
-| Device | `picam_srf::PicamDevice` | The camera through libcamera. The Raspberry Pi's image processor scales and converts to RGB; nothing is copied unless the node asks for a frame. |
-| Device interface | `picam_srf::PicamCamera` | What the node talks to. Implement it to plug in a stand-in. |
-| Simulator | `picam_srf::sim::SimulatedPicam` | A stand-in fed by srf-simulator, with the field of view of each module. See [Simulator](#simulator). |
+| Device | `picam_srf::PicamHardware` | The camera through libcamera. The Raspberry Pi's image processor scales and converts to RGB; nothing is copied unless the node asks for a frame. |
+| Device interface | `picam_srf::PicamBaseHardware` | What the node talks to. Implement it to plug in a stand-in. |
+| Simulator | `picam_srf::simulator::SimulatedPicamHardware` | A stand-in fed by srf-simulator, with the field of view of each module. See [Simulator](#simulator). |
 | Helpers | `frame_encode.hpp`, `capture_math.hpp` | JPEG encoding (libjpeg); choice of the sensor mode and the time stamp. Pure functions, unit-tested. |
 
-The interface, node and helpers build without libcamera, so they build and test on any computer; only `PicamDevice` needs it.
+The interface, node and helpers build without libcamera, so they build and test on any computer; only `PicamHardware` needs it.
 
 ## Flow
 
 ```mermaid
 flowchart LR
     C["camera module<br/>CSI"] --> L["libcamera<br/>size, RGB"]
-    L --> D["PicamDevice<br/>newest frame"]
+    L --> D["PicamHardware<br/>newest frame"]
     D --> N["PicamNode<br/>JPEG"]
     S["simulator"] -.-> N
     N -->|image_raw/compressed<br/>image_raw| V["viewer<br/>detector"]
@@ -116,13 +116,13 @@ A Raspberry Pi 5 has two camera ports. Create a device and a node for each:
 
 ```cpp
 #include "picam_srf/nodes/picam_node.hpp"
-#include "picam_srf/picam_device.hpp"
+#include "picam_srf/picam_hardware.hpp"
 
-picam_srf::PicamDevice::Options left, right;
+picam_srf::PicamHardware::Options left, right;
 right.camera = "1";
-picam_srf::PicamNode left_camera(context, std::make_unique<picam_srf::PicamDevice>(left), "picam_left",
+picam_srf::PicamNode left_camera(context, std::make_unique<picam_srf::PicamHardware>(left), "picam_left",
                                  {{"camera_name", std::string("left")}, {"diagnostics_name", std::string("Picam left")}});
-picam_srf::PicamNode right_camera(context, std::make_unique<picam_srf::PicamDevice>(right), "picam_right",
+picam_srf::PicamNode right_camera(context, std::make_unique<picam_srf::PicamHardware>(right), "picam_right",
                                   {{"camera_name", std::string("right")}, {"diagnostics_name", std::string("Picam right")}});
 ```
 
@@ -134,7 +134,7 @@ Copy the blocks in order — no camera needed. Steps 3 to 6 were run on Ubuntu 2
 
 ### 1. Prerequisites
 
-CMake 3.25 or newer, a C++20 compiler, git, zlib, zstd and libsodium (for srf-engine) and libjpeg. libcamera (0.2 or newer) is optional: only the real camera (`picam_srf::device`) needs it.
+CMake 3.25 or newer, a C++20 compiler, git, zlib, zstd and libsodium (for srf-engine) and libjpeg. libcamera (0.2 or newer) is optional: only the real camera (`picam_srf::hardware`) needs it.
 
 - **Ubuntu / Raspberry Pi OS** — the packages `build-essential`, `cmake`, `git`, `zlib1g-dev`, `libzstd-dev`, `libsodium-dev`, `libjpeg-dev`, and on the Raspberry Pi `pkg-config` and `libcamera-dev`.
 - **macOS** — the Xcode Command Line Tools, CMake, `zstd`, `libsodium` and `jpeg-turbo`. Without the real camera.
@@ -190,8 +190,8 @@ FetchContent_MakeAvailable(picam_srf)
 
 add_executable(my_robot main.cpp)
 target_link_libraries(my_robot PRIVATE picam_srf::picam_srf)
-if(TARGET picam_srf::device)              # libcamera was found
-  target_link_libraries(my_robot PRIVATE picam_srf::device)
+if(TARGET picam_srf::hardware)              # libcamera was found
+  target_link_libraries(my_robot PRIVATE picam_srf::hardware)
   target_compile_definitions(my_robot PRIVATE MY_ROBOT_HAS_PICAM=1)
 endif()
 ```
@@ -231,10 +231,10 @@ Add the library to your build as in [Getting started › 7](#7-use-it-in-your-pr
 
 ```cpp
 #include "picam_srf/nodes/picam_node.hpp"
-#include "picam_srf/picam_device.hpp"
+#include "picam_srf/picam_hardware.hpp"
 
-picam_srf::PicamDevice::Options options;  // device defaults below
-picam_srf::PicamNode camera(context, std::make_unique<picam_srf::PicamDevice>(options));
+picam_srf::PicamHardware::Options options;  // device defaults below
+picam_srf::PicamNode camera(context, std::make_unique<picam_srf::PicamHardware>(options));
 ```
 
 | Node parameter | Default | Meaning |
@@ -248,7 +248,7 @@ picam_srf::PicamNode camera(context, std::make_unique<picam_srf::PicamDevice>(op
 | `diagnostics_period` / `data_timeout` | `1.0` / `1.0` s | Health report interval; without a frame for this long the status is a warning. Changeable at run time |
 | `diagnostics_name` | `Picam` | Name in the `diagnostics` status. Changeable at run time |
 
-| `PicamDevice::Options` | Default | Meaning |
+| `PicamHardware::Options` | Default | Meaning |
 |---|---|---|
 | `camera` | `"0"` | Number in libcamera's list, or its id |
 | `width`, `height` | `640`, `480` | Image size |
@@ -262,7 +262,7 @@ The node publishes **no TF**: the robot's URDF says where `camera_optical_frame`
 
 | CMake option | Default | Meaning |
 |---|---|---|
-| `PICAM_SRF_BUILD_DEVICE` | `ON` | Build `picam_srf::device` when libcamera (0.2 or newer) is found through pkg-config |
+| `PICAM_SRF_BUILD_HARDWARE` | `ON` | Build `picam_srf::hardware` when libcamera (0.2 or newer) is found through pkg-config |
 | `PICAM_SRF_BUILD_TESTS` | `ON` when top-level | Build the unit tests |
 
 ### Why 640×480 at 15 fps
@@ -332,21 +332,21 @@ This repo's own `CMakeLists.txt` also ends with `add_subdirectory(viz)`, which b
 
 ## Simulator
 
-`sim/` has a camera for [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator): `picam_srf::sim::SimulatedPicam` implements `PicamCamera`, so the same `PicamNode` runs on it, on simulated time.
+`simulator/` has a camera for [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator): `picam_srf::simulator::SimulatedPicamHardware` implements `PicamBaseHardware`, so the same `PicamNode` runs on it, on simulated time.
 
 ```cmake
-add_subdirectory(<path>/picam-srf/sim ${CMAKE_CURRENT_BINARY_DIR}/picam_srf_sim)  # after srf-simulator
-target_link_libraries(my_simulator PRIVATE picam_srf::sim)
+add_subdirectory(<path>/picam-srf/simulator ${CMAKE_CURRENT_BINARY_DIR}/picam_srf_simulator)  # after srf-simulator
+target_link_libraries(my_simulator PRIVATE picam_srf::simulator)
 ```
 
 ```cpp
 #include "picam_srf/nodes/picam_node.hpp"
-#include "picam_srf/sim/simulated_picam.hpp"
+#include "picam_srf/simulator/simulated_picam_hardware.hpp"
 
-picam_srf::sim::SimulatedPicamOptions options;
-options.module = picam_srf::sim::Module::v2();
+picam_srf::simulator::SimulatedPicamOptions options;
+options.module = picam_srf::simulator::Module::v2();
 options.urdf_path = "robot.urdf";  // must have the link camera_optical_frame, or set options.link
-picam_srf::sim::SimulatedPicam sim_camera(options);  // attach it with simulator.add_plugin(...), or attach() to a CameraMount
+picam_srf::simulator::SimulatedPicamHardware sim_camera(options);  // attach it with simulator.add_plugin(...), or attach() to a CameraMount
 picam_srf::PicamNode camera(context, sim_camera);
 ```
 
@@ -373,8 +373,8 @@ Published angles, not calibrations of real units. The vertical angle follows fro
 | | |
 |---|---|
 | Runs, with a stand-in camera | the node, the viewer plugins, the simulated camera |
-| Runs, with libcamera 0.7.0's *virtual* camera on a PC | opening, streaming, stopping, reconnecting, two cameras in one program and the time stamps of `PicamDevice`, with its pixel format changed (the virtual camera has no RGB) |
-| Compiled only | `PicamDevice` as it is, against libcamera 0.2.0 (Ubuntu 24.04) and 0.7.0 (Ubuntu 26.04), x86-64 |
+| Runs, with libcamera 0.7.0's *virtual* camera on a PC | opening, streaming, stopping, reconnecting, two cameras in one program and the time stamps of `PicamHardware`, with its pixel format changed (the virtual camera has no RGB) |
+| Compiled only | `PicamHardware` as it is, against libcamera 0.2.0 (Ubuntu 24.04) and 0.7.0 (Ubuntu 26.04), x86-64 |
 | From documents only | everything about a real Raspberry Pi: sensor modes, colors (red and blue not swapped), exposure, processor load, two cameras at once |
 
 ## Measured
@@ -384,10 +384,10 @@ Not measured yet: processor load, latency and the frame rate reached, on any Ras
 ## Layout
 
 ```
-include/picam_srf/  picam_camera.hpp  picam_device.hpp  frame_encode.hpp  capture_math.hpp  nodes/picam_node.hpp
+include/picam_srf/  picam_base_hardware.hpp  picam_hardware.hpp  frame_encode.hpp  capture_math.hpp  nodes/picam_node.hpp
 src/                the same
 tests/              test_capture_math.cpp  test_frame_encode.cpp  test_picam_node.cpp  fake_picam.hpp  test_images.hpp
-sim/                simulated camera for srf-simulator — see "Simulator"
+simulator/                simulated camera for srf-simulator — see "Simulator"
 docs/               architecture.md
 viz/                viewer plugins: core/ qt/ tui/ web/ tests/ — see "Viewer plugins"
 ```

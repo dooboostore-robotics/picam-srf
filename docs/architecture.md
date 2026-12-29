@@ -10,8 +10,8 @@ English · [한국어](architecture_KO.md)
 flowchart LR
     CAM["camera module"] --> LC["libcamera"]
     LC --> DEV
-    SIM["SimulatedPicam"] -.-> RUN
-    subgraph DEVB["PicamDevice"]
+    SIM["SimulatedPicamHardware"] -.-> RUN
+    subgraph DEVB["PicamHardware"]
         DEV["newest frame,<br/>time of the sensor"]
     end
     subgraph N["PicamNode"]
@@ -26,9 +26,9 @@ flowchart LR
 | Part | Code | What it does |
 |---|---|---|
 | node | `PicamNode` | Parameters, the camera thread, publishing, `diagnostics` |
-| interface | `PicamCamera` | What the node talks to: `connect`, `wait_image`, `stats` |
-| device | `PicamDevice` | libcamera: chooses the sensor mode, sets the frame rate and exposure, maps the image memory |
-| stand-in | `picam_srf::sim::SimulatedPicam` | The same interface, drawn by srf-simulator |
+| interface | `PicamBaseHardware` | What the node talks to: `connect`, `wait_image`, `stats` |
+| device | `PicamHardware` | libcamera: chooses the sensor mode, sets the frame rate and exposure, maps the image memory |
+| stand-in | `picam_srf::simulator::SimulatedPicamHardware` | The same interface, drawn by srf-simulator |
 | helpers | `capture_math.hpp`, `frame_encode.hpp` | Sensor mode with the whole picture, sensor time → system time, JPEG |
 
 ## Threads
@@ -36,11 +36,11 @@ flowchart LR
 | Thread | Runs | Notes |
 |---|---|---|
 | camera thread | `PicamNode::run` | One per node. Opens the camera, waits at most 0.1 s for a frame, encodes and publishes it. The destructor ends and joins it first |
-| libcamera's own | `PicamDevice::Impl::completed`, `lost` | Keeps the newest frame and gives the one before back to the camera; nothing is copied here |
+| libcamera's own | `PicamHardware::Impl::completed`, `lost` | Keeps the newest frame and gives the one before back to the camera; nothing is copied here |
 | node callbacks | the strand of the node | The diagnostics timer and parameter changes |
-| drawing | `SimulatedPicam::draw` | Only with the simulated camera |
+| drawing | `SimulatedPicamHardware::draw` | Only with the simulated camera |
 
-All `PicamDevice`s of a program share one libcamera `CameraManager`: libcamera allows only one.
+All `PicamHardware`s of a program share one libcamera `CameraManager`: libcamera allows only one.
 
 ## Flow
 
@@ -49,7 +49,7 @@ A frame, a late frame and a camera that stops:
 ```mermaid
 sequenceDiagram
     participant C as libcamera
-    participant D as PicamDevice
+    participant D as PicamHardware
     participant N as PicamNode
     participant V as viewer
     N->>D: connect()

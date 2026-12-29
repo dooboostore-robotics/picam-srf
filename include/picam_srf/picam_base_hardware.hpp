@@ -27,9 +27,9 @@ struct PicamStats {
   float analogue_gain = 0.0F;   // of the latest frame
 };
 
-// Device interface shared by the real PicamDevice (libcamera) and a stand-in (tests, simulator).
+// Device interface shared by the real PicamHardware (libcamera) and a stand-in (tests, simulator).
 // One thread calls everything but is_connected() and stats(), which may come from any thread.
-class PicamCamera : public srf_engine::hardware::Hardware {
+class PicamBaseHardware : public srf_engine::hardware::Hardware {
  public:
   // Waits up to `timeout` s for a frame that was not handed out yet. The newest wins: older ones nobody took are gone.
   [[nodiscard]] virtual std::optional<PicamImage> wait_image(double timeout) = 0;

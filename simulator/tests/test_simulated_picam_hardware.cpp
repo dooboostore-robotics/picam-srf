@@ -1,4 +1,4 @@
-#include "picam_srf/sim/simulated_picam.hpp"
+#include "picam_srf/simulator/simulated_picam_hardware.hpp"
 
 #include <algorithm>
 #include <array>
@@ -25,9 +25,9 @@
 
 namespace msgs = srf_engine::msgs;
 namespace srender = srf_simulator::render;
-using picam_srf::sim::Module;
-using picam_srf::sim::SimulatedPicam;
-using picam_srf::sim::SimulatedPicamOptions;
+using picam_srf::simulator::Module;
+using picam_srf::simulator::SimulatedPicamHardware;
+using picam_srf::simulator::SimulatedPicamOptions;
 
 namespace {
 
@@ -68,7 +68,7 @@ SimulatedPicamOptions options_of(const Module& module, int width, int height) {
 std::optional<picam_srf::PicamImage> shoot(const SimulatedPicamOptions& options, double stamp = 1.0) {
   Mount mount;
   const Board scene;
-  SimulatedPicam camera(options);
+  SimulatedPicamHardware camera(options);
   camera.attach(mount, &scene);
   camera.connect();
   mount.callback(stamp);
@@ -111,11 +111,11 @@ SRF_TEST(simulated_picam_draws_a_known_board_as_large_as_each_module_sees_it) {
 SRF_TEST(simulated_picam_cuts_off_what_does_not_fit_the_image_shape) {
   srender::Camera camera;
   camera.width = 640, camera.height = 480;  // Module 3 is 16:9: the height stays whole, the sides go
-  picam_srf::sim::set_lens(camera, Module::v3());
+  picam_srf::simulator::set_lens(camera, Module::v3());
   CHECK_NEAR(41.0, 2.0 * std::atan(240.0 / camera.fy) * 180.0 / std::numbers::pi, 1.0);  // published: 41
   CHECK_NEAR(51.9, 2.0 * std::atan(320.0 / camera.fx) * 180.0 / std::numbers::pi, 0.1);
   camera.width = 1280, camera.height = 480;  // wider than the sensor: the width stays whole
-  picam_srf::sim::set_lens(camera, Module::v2());
+  picam_srf::simulator::set_lens(camera, Module::v2());
   CHECK_NEAR(62.2, 2.0 * std::atan(640.0 / camera.fx) * 180.0 / std::numbers::pi, 0.01);
 }
 
@@ -139,7 +139,7 @@ SRF_TEST(simulated_picam_runs_the_real_node_on_simulated_time) {
 
   srf_simulator::World world(srf_simulator::WorldConfig::load("package://srf_simulator/worlds/maze.yaml", srf_simulator::with_simulator_package({})));
   Mount mount;
-  SimulatedPicam camera(options_of(Module::v2(), 160, 120));
+  SimulatedPicamHardware camera(options_of(Module::v2(), 160, 120));
   camera.attach(mount, nullptr, &world);
   picam_srf::PicamNode node(context, camera);
   // 30 frames a simulated second, about as fast as real time

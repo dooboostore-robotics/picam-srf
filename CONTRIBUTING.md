@@ -38,7 +38,7 @@ ctest --test-dir build --output-on-failure
 ```
 
 The tests are `picam_srf_tests`: sensor mode, time stamp, JPEG and the node. They need neither a camera nor libcamera.
-`sim/` and `viz/` have their own, built with srf-simulator (`PICAM_SRF_BUILD_TESTS`) and srf-viz (`PICAM_SRF_VIZ_BUILD_TESTS`).
+`simulator/` and `viz/` have their own, built with srf-simulator (`PICAM_SRF_BUILD_TESTS`) and srf-viz (`PICAM_SRF_VIZ_BUILD_TESTS`).
 
 Tests use srf-engine's small test framework (`tests/test_framework.hpp` in srf-engine): write a test with
 `SRF_TEST(name) { ... }` and check with `CHECK(...)`, `CHECK_EQ(...)`, `CHECK_NEAR(...)` and friends. Tests are
@@ -46,7 +46,7 @@ registered with CTest, so `ctest --test-dir build` runs them all.
 
 ## Working with hardware
 
-The unit tests run without hardware. If your change touches `PicamDevice` or the node, also test it on a real
+The unit tests run without hardware. If your change touches `PicamHardware` or the node, also test it on a real
 Raspberry Pi and say so in the PR (Raspberry Pi and camera model, OS, libcamera version, what you ran, the rate you saw).
 
 - What is still open on a real Raspberry Pi is listed under "What was checked" in the [README](README.md).
