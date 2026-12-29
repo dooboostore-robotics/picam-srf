@@ -33,6 +33,7 @@
 #include "srf_viz/qt/time_chart.hpp"
 #include "srf_viz/qt/topic_picker.hpp"
 #include "srf_viz/qt/background.hpp"
+#include "srf_viz/qt/picture.hpp"
 #include "srf_viz/qt/viz_model.hpp"
 #include "srf_viz/qt/translator.hpp"
 
@@ -50,16 +51,6 @@ enum Cell : std::size_t { kFps, kAge, kSize, kExposure };
 double number(const srf_engine::msgs::DiagnosticStatus& status, const char* key) {
   const std::string text = value(status, key);
   return text == "-" || text == "off" ? kNone : std::atof(text.c_str());
-}
-
-QPixmap decode(const srf_engine::msgs::Image& image) {
-  QPixmap out;
-  if (image.encoding == "jpeg") {
-    out.loadFromData(image.data.data(), static_cast<unsigned>(image.data.size()), "JPEG");
-  } else if (image.encoding == "rgb8" && image.step >= image.width * 3 && image.data.size() >= std::size_t{image.step} * image.height) {
-    out = QPixmap::fromImage(QImage(image.data.data(), static_cast<int>(image.width), static_cast<int>(image.height), static_cast<int>(image.step), QImage::Format_RGB888));
-  }
-  return out;
 }
 
 QLabel* add_row(QGridLayout& grid, QWidget* panel, const char* label) {
@@ -319,7 +310,7 @@ void PicamQtPlugin::refresh_tab() {
   if (!reason.empty()) {
     picture_->setText(QString::fromStdString(reason));
   } else if (image) {
-    if (const QPixmap picture = decode(*image); !picture.isNull()) picture_->setPixmap(picture.scaled(picture_->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    if (const QImage picture = srf_viz::qt::picture_of(*image); !picture.isNull()) picture_->setPixmap(QPixmap::fromImage(picture.scaled(picture_->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation)));
     now_->setText(QString("%1 · %2×%3%4").arg(QString::fromStdString(status->message).toHtmlEscaped()).arg(image->width).arg(image->height).arg(image->encoding == "jpeg" ? "" : " · raw"));
   }
   if (!status) now_->clear();
