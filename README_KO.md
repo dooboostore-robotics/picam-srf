@@ -316,7 +316,7 @@ libcamera 는 프레임마다 그 프레임이 시작한 때를 켜진 뒤로 �
 | 뷰어 | 라이브러리 (`viz/`) | 뷰어 main 에서 등록 | Plugin id |
 |---|---|---|---|
 | Qt | `picam_srf::viz_qt` (`viz/qt/picam_srf_qt_plugin.hpp`) | `picam_srf::viz::register_qt_plugin(registry);` | `picam` (탭과 dock "Picam") |
-| 터미널 | `picam_srf::viz_tui` (`viz/tui/picam_plugin.hpp`) | `registry.add("picam", [] { return std::make_unique<picam_srf::viz::PicamTuiPlugin>(); });` | `picam` (메인 메뉴, 키 `e` → "Picam" 화면) |
+| 터미널 | `picam_srf::viz_tui` (`viz/tui/picam_plugin.hpp`) | `registry.add("picam", [] { return std::make_unique<picam_srf::viz::PicamTuiPlugin>(); });` | `picam` (메인 메뉴 → "Picam" 화면) |
 | 웹 | `picam_srf::viz_web` (`viz/web/picam_srf_web_plugin.hpp`) | `picam_srf::viz::register_web_plugin(registry);` | `picam` (탭과 panel "Picam") |
 
 각 `register_*_plugin` 과 `PicamTuiPlugin` 은 이름 둘을 선택 인자로 받는다: 노드의 `diagnostics_name` (기본값 `"Picam"`) 과 스위치가 쓸 노드 이름 (기본값 `"picam"`)이다.

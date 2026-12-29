@@ -316,7 +316,7 @@ Optional plugins for the [srf-viz](https://github.com/dooboostore-robotics/srf-v
 | Viewer | Library (`viz/`) | Register in the viewer's main | Plugin id |
 |---|---|---|---|
 | Qt | `picam_srf::viz_qt` (`viz/qt/picam_srf_qt_plugin.hpp`) | `picam_srf::viz::register_qt_plugin(registry);` | `picam` (tab and dock "Picam") |
-| Terminal | `picam_srf::viz_tui` (`viz/tui/picam_plugin.hpp`) | `registry.add("picam", [] { return std::make_unique<picam_srf::viz::PicamTuiPlugin>(); });` | `picam` (main menu, key `e` → "Picam" screen) |
+| Terminal | `picam_srf::viz_tui` (`viz/tui/picam_plugin.hpp`) | `registry.add("picam", [] { return std::make_unique<picam_srf::viz::PicamTuiPlugin>(); });` | `picam` (main menu → "Picam" screen) |
 | Web | `picam_srf::viz_web` (`viz/web/picam_srf_web_plugin.hpp`) | `picam_srf::viz::register_web_plugin(registry);` | `picam` (tab and panel "Picam") |
 
 Each `register_*_plugin` and `PicamTuiPlugin` take two optional names: the node's `diagnostics_name` (default `"Picam"`) and the node's own name (default `"picam"`), which the switches use.
