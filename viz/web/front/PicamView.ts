@@ -1,4 +1,4 @@
-// <srf-picam-view>: the main tab, the live picture and the graphs beside it. index.ts hands over the chart, the pictures and why there is none
+// <picam-srf-view>: the main tab, the live picture and the graphs beside it. PicamPlugin.ts hands over the chart, the pictures and why there is none
 import { elementDefine, onConnectedAfter, onConnectedBody, query } from '@dooboostore/simple-web-component';
 import { say } from 'srf-viz/i18n';
 
@@ -11,7 +11,7 @@ export interface PicamView extends HTMLElement {
 }
 
 export default (w: Window) => {
-  const tagName = 'srf-picam-view';
+  const tagName = 'picam-srf-view';
   if (w.customElements.get(tagName)) return tagName;
 
   @elementDefine(tagName, { window: w })
@@ -25,7 +25,7 @@ export default (w: Window) => {
     render() {
       return `
         <style>
-          srf-picam-view { position:absolute; inset:0; display:flex; flex-direction:column; background:#0b0f15; }
+          picam-srf-view { position:absolute; inset:0; display:flex; flex-direction:column; background:#0b0f15; }
           .picam-bar { flex:none; display:flex; align-items:center; gap:14px; padding:8px 12px; background:#121821; border-bottom:1px solid #263041; color:#8e9bb0; font-size:12px; }
           .picam-bar .title { color:#e8eef8; font-weight:600; white-space:nowrap; }
           .picam-bar .now { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

@@ -1,4 +1,4 @@
-// <srf-picam>: what the camera node says about itself, as index.ts hands it over, the topic to read and the settings. It only says which button was pressed
+// <picam-srf-panel>: what the camera node says about itself, as PicamPlugin.ts hands it over, the topic to read and the settings. It only says which button was pressed
 import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
 import { setLevel } from 'srf-viz/util';
@@ -25,7 +25,7 @@ export interface Picam extends HTMLElement {
 const LEVELS = ['ok', 'warn', 'bad'];
 
 export default (w: Window) => {
-  const tagName = 'srf-picam';
+  const tagName = 'picam-srf-panel';
   if (w.customElements.get(tagName)) return tagName;
 
   @elementDefine(tagName, { window: w })
@@ -42,8 +42,8 @@ export default (w: Window) => {
       const row = (name: string, label: SrfViz.Said) => `<div class="field"><label>${label}</label><div class="value" data-value="${name}"></div></div>`;
       return `
         <style>
-          srf-picam { display: contents; }
-          srf-picam :is([data-value=camera], [data-value$=_rate]) { font-weight: 600; }
+          picam-srf-panel { display: contents; }
+          picam-srf-panel :is([data-value=camera], [data-value$=_rate]) { font-weight: 600; }
         </style>
         ${row('status', t('picam-srf.picam.status'))}
         ${row('camera', t('picam-srf.common.camera'))}
