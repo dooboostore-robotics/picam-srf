@@ -24,7 +24,7 @@ type PicamHost = {
   onTopic(name: string, callback: (image: Image) => void): () => void;
   rpc(method: 'params/set', params: { node: string; parameters: Record<string, unknown> }): Promise<Results>;
   getParameters(node: string, names: string[]): Promise<{ values?: Record<string, number> }>;
-} & Parameters<HTMLElementTagNameMap['srf-topic-picker']['start']>[0];
+} & Parameters<HTMLElementTagNameMap['srf-viz-topic-picker']['start']>[0];
 
 function picam(host: PicamHost) {
   // ---- the camera's last status: the panel, the tab and its notice all read it here ----
@@ -59,7 +59,7 @@ function picam(host: PicamHost) {
   // ---- main tab: the picture and the graphs ----
   const view = host.addView({ id: 'picam', title: 'Picam' });
   const tab = document.createElement(definePicamView(window)) as PicamView;
-  const chart = document.createElement('srf-time-chart');
+  const chart = document.createElement('srf-viz-time-chart');
   tab.chart = chart;
   view.panel.append(tab);
   const cells = {
@@ -122,7 +122,7 @@ function picam(host: PicamHost) {
       return host.onTopic(name, (image) => { if (kind === receiving) onImage(image); });
     });
   };
-  const picker = document.createElement('srf-topic-picker');
+  const picker = document.createElement('srf-viz-topic-picker');
   picker.start(host, { label: t('picam-srf.picam.image_topic'), type: 'sensor_msgs/Image', kind: KIND_IMAGE, topic: IMAGE_TOPIC, key: 'picam.image', qos: 'sensor',
     onChange: (topic) => { chart.clear(); listen(topic); } });
   panel.picker = picker;

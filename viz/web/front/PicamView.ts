@@ -4,7 +4,7 @@ import { say } from 'srf-viz/i18n';
 
 export interface PicamView extends HTMLElement {
   /** set before the element is on the page */
-  chart: HTMLElementTagNameMap['srf-time-chart'];
+  chart: HTMLElementTagNameMap['srf-viz-time-chart'];
   /** why there is no picture ('' = there is one), and the line at the top */
   show(trouble: SrfViz.Said, now: string): void;
   draw(picture: ImageBitmap | ImageData): void;
