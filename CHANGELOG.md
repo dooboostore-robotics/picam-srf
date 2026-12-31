@@ -11,6 +11,7 @@ Not yet tried with a real Raspberry Pi: tested against a stand-in camera and lib
 
 ### Changed
 
+- Terminal: the tab calls through `ServiceService` (needs the srf-viz with `core/services/`).
 - Web: the panel and the tab are classes, one a file, given as `export default` (`SrfViz.PluginDefinition` of srf-viz); the elements are `<picam-srf-panel>` and `<picam-srf-view>`. They look and work as before.
 - `PicamNode` is a `LifecycleNode` (srf-engine): active with the first image, inactive while there is no connection, and it can be switched off with `picam/change_state`. It starts by itself as before.
 - **Breaking**: one pattern for the names of all drivers: `PicamCamera` → `PicamBaseHardware`, `PicamDevice` → `PicamHardware`, `SimulatedPicam` → `SimulatedPicamHardware`, and their files likewise (`..._hardware`, `..._sensor`); the folder `sim/` is `simulator/` (`picam_srf/simulator/`, target `picam_srf::simulator`, namespace `simulator`); target `picam_srf::device` is `picam_srf::hardware`, CMake option `PICAM_SRF_BUILD_HARDWARE`.

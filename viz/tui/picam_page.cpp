@@ -31,7 +31,7 @@ void PicamPage::enable(const std::string& parameter, const std::string& label, b
   SetParametersRequest request;
   request.parameters.push_back({parameter, srf_engine::parameter_value_message(on)});
   const std::string what = on ? srf_viz::i18n::text("picam-srf.picam.on_3", label.c_str()) : srf_viz::i18n::text("picam-srf.picam.off_3", label.c_str());
-  app_.ui().run(what, app_.bus().call<SetParametersRequest, SetParametersResponse>(node_ + "/set_parameters", std::move(request)), lifetime_.guard(),
+  app_.ui().run(what, app_.services().call_service<SetParametersRequest, SetParametersResponse>(node_ + "/set_parameters", std::move(request)), lifetime_.guard(),
                 [this, what](const SetParametersResponse& response) {
                   if (response.results.empty() || response.results[0].successful) return;
                   app_.ui().toast(srf_viz::i18n::text("picam-srf.picam.failed", what.c_str(), response.results[0].reason.c_str()), srf_viz::core::Tone::Error);
