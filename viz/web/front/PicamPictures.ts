@@ -28,7 +28,7 @@ export class PicamPictures {
     this.stops = (['compressed', 'raw'] as const).map((kind) => {
       const name = this.topics[kind];
       host.registerTopic({ name, kind: KIND_IMAGE, qos: 'sensor', subscribe: false }).catch(() => {});
-      return host.onTopic(name, (image) => { if (kind === this.receiving) this.take(image); });
+      return host.subscribe(name, (image) => { if (kind === this.receiving) this.take(image); });
     });
   }
 
@@ -60,7 +60,7 @@ export class PicamPictures {
   }
 
   private switch(method: 'topic/subscribe' | 'topic/unsubscribe', kind: PictureKind, app?: string) {
-    this.host.rpc(method, { name: this.topics[kind], ...(app && { app }) }).catch(() => {});
+    this.host.callService(method, { name: this.topics[kind], ...(app && { app }) }).catch(() => {});
   }
 
   private take(image: Image) {

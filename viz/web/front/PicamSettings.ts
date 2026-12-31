@@ -6,7 +6,7 @@ export class PicamSettings {
   constructor(private readonly host: PicamHost, private readonly node: string) {}
 
   async set(parameter: string, value: unknown, label: SrfViz.Said, said: SrfViz.Said) {
-    const { results } = await this.host.rpc('params/set', { node: this.node, parameters: { [parameter]: value } })
+    const { results } = await this.host.callService('params/set', { node: this.node, parameters: { [parameter]: value } })
       .catch((error: Error) => ({ results: [{ successful: false, reason: error.message }] }));
     const result: Partial<SrfViz.ParameterResult> = results?.[0] ?? {};
     this.host.toast(t((tr) => `${tr(label)}: ${result.successful ? tr(said) : result.reason || tr('picam-srf.picam.failed_2')}`));
