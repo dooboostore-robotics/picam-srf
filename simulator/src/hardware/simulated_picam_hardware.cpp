@@ -1,4 +1,4 @@
-#include "picam_srf/simulator/simulated_picam_hardware.hpp"
+#include "picam_srf/simulator/hardware/simulated_picam_hardware.hpp"
 
 #include <algorithm>
 #include <chrono>

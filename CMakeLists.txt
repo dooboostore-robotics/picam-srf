@@ -27,6 +27,7 @@ find_package(JPEG REQUIRED)
 add_library(picam_srf STATIC
   src/capture_math.cpp
   src/frame_encode.cpp
+  src/devices/sensor/picam_sensor.cpp
   src/nodes/picam_node.cpp)
 add_library(picam_srf::picam_srf ALIAS picam_srf)
 target_include_directories(picam_srf PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -41,7 +42,7 @@ if(PICAM_SRF_BUILD_HARDWARE)
     pkg_check_modules(PICAM_SRF_LIBCAMERA QUIET IMPORTED_TARGET libcamera>=0.2)
   endif()
   if(TARGET PkgConfig::PICAM_SRF_LIBCAMERA)
-    add_library(picam_srf_hardware STATIC src/picam_hardware.cpp)
+    add_library(picam_srf_hardware STATIC src/hardware/picam_hardware.cpp)
     add_library(picam_srf::hardware ALIAS picam_srf_hardware)
     target_link_libraries(picam_srf_hardware PUBLIC picam_srf PRIVATE PkgConfig::PICAM_SRF_LIBCAMERA)
     message(STATUS "picam_srf: device enabled (libcamera ${PICAM_SRF_LIBCAMERA_VERSION})")

@@ -64,7 +64,8 @@ USB 카메라는 지원하지 않는다.
 
 | 계층 | 클래스 | 하는 일 |
 |---|---|---|
-| **노드** | `picam_srf::PicamNode` | **직접 만드는 건 이것 하나뿐이다.** 카메라를 자기 스레드에서 열고 (멈추면 다시 열고), 영상을 인코딩해 자기 상태와 함께 낸다. srf 파라미터로 설정한다. |
+| **노드** | `picam_srf::PicamNode` | **직접 만드는 건 이것 하나뿐이다.** 카메라를 자기 스레드에서 열고 (멈추면 다시 열고), 자기 상태를 낸다. srf 파라미터로 설정한다. |
+| 센서 | `picam_srf::PicamSensor` | 노드가 만든다: `context.devices()` 에 들어가는 `device::Sensor`. 가장 새 영상을 가져와 인코딩해서 내고, 기다리지 않는다. |
 | 장치 | `picam_srf::PicamHardware` | libcamera 로 여는 진짜 카메라. 크기 조절과 RGB 변환은 라즈베리파이의 영상 처리기가 하고, 노드가 달라고 할 때만 복사한다. |
 | 장치 인터페이스 | `picam_srf::PicamBaseHardware` | 노드가 상대하는 것. 구현하면 대역을 꽂을 수 있다. |
 | 시뮬레이터 | `picam_srf::simulator::SimulatedPicamHardware` | srf-simulator 로 그리는 대역. 모듈마다 화각이 다르다. [시뮬레이터](#시뮬레이터) 참고. |
@@ -78,7 +79,7 @@ USB 카메라는 지원하지 않는다.
 flowchart LR
     C["카메라 모듈<br/>CSI"] --> L["libcamera<br/>크기 · RGB"]
     L --> D["PicamHardware<br/>최신 프레임"]
-    D --> N["PicamNode<br/>JPEG"]
+    D --> N["PicamSensor<br/>JPEG"]
     S["시뮬레이터"] -.-> N
     N -->|image_raw/compressed<br/>image_raw| V["뷰어<br/>검출기"]
     N -->|diagnostics| H["상태 패널"]
@@ -116,7 +117,7 @@ flowchart LR
 
 ```cpp
 #include "picam_srf/nodes/picam_node.hpp"
-#include "picam_srf/picam_hardware.hpp"
+#include "picam_srf/hardware/picam_hardware.hpp"
 
 picam_srf::PicamHardware::Options left, right;
 right.camera = "1";
@@ -124,6 +125,7 @@ picam_srf::PicamNode left_camera(context, std::make_unique<picam_srf::PicamHardw
                                  {{"camera_name", std::string("left")}, {"diagnostics_name", std::string("Picam left")}});
 picam_srf::PicamNode right_camera(context, std::make_unique<picam_srf::PicamHardware>(right), "picam_right",
                                   {{"camera_name", std::string("right")}, {"diagnostics_name", std::string("Picam right")}});
+context.devices().start();  // 한 번, 마지막 노드 뒤에: 이제 영상을 읽는다
 ```
 
 둘이 찍는 때는 맞추지 않는다. 번호 차례는 libcamera 가 정한다. `camera` 에 `rpicam-hello --list-cameras` 가 보여 주는 id 를 적으면 늘 같은 카메라다.
@@ -231,10 +233,11 @@ endif()
 
 ```cpp
 #include "picam_srf/nodes/picam_node.hpp"
-#include "picam_srf/picam_hardware.hpp"
+#include "picam_srf/hardware/picam_hardware.hpp"
 
 picam_srf::PicamHardware::Options options;  // 장치 기본값은 아래 표
 picam_srf::PicamNode camera(context, std::make_unique<picam_srf::PicamHardware>(options));
+context.devices().start();  // 한 번, 마지막 노드 뒤에 (srf_engine/device/device_manager.hpp). 노드를 없애기 전에 stop()
 ```
 
 | 노드 파라미터 | 기본값 | 의미 |
@@ -242,6 +245,7 @@ picam_srf::PicamNode camera(context, std::make_unique<picam_srf::PicamHardware>(
 | `enable_compressed` | `true` | JPEG 영상을 낸다. 실행 중 변경 가능 |
 | `enable_raw` | `false` | 압축하지 않은 영상을 낸다. 실행 중 변경 가능 |
 | `jpeg_quality` | `70` | 1 ~ 100. 실행 중 변경 가능 |
+| `period` | `0.01` s | 센서 루프가 새 영상을 찾는 주기. 도는 중에 바꿀 수 있다 |
 | `camera_name` | `camera` | 아래 세 이름의 앞머리 (읽기 전용) |
 | `compressed_topic` / `raw_topic` | `<camera_name>/image_raw/compressed` / `<camera_name>/image_raw` | 토픽 이름. 직접 적으면 그것이 이긴다 (읽기 전용) |
 | `frame_id` | `<camera_name>_optical_frame` | 렌즈의 프레임: z 앞, x 오른쪽, y 아래 (읽기 전용) |
@@ -343,13 +347,14 @@ target_link_libraries(my_simulator PRIVATE picam_srf::simulator)
 
 ```cpp
 #include "picam_srf/nodes/picam_node.hpp"
-#include "picam_srf/simulator/simulated_picam_hardware.hpp"
+#include "picam_srf/simulator/hardware/simulated_picam_hardware.hpp"
 
 picam_srf::simulator::SimulatedPicamOptions options;
 options.module = picam_srf::simulator::Module::v2();
 options.urdf_path = "robot.urdf";  // camera_optical_frame 링크가 있어야 합니다. 이름이 다르면 options.link
 picam_srf::simulator::SimulatedPicamHardware sim_camera(options);  // simulator.add_plugin(...) 으로 붙이거나, CameraMount 에 attach()
 picam_srf::PicamNode camera(context, sim_camera);
+context.devices().start();
 ```
 
 | 모듈 | 센서 전체의 가로 화각 | 출처 |
@@ -386,7 +391,7 @@ picam_srf::PicamNode camera(context, sim_camera);
 ## 디렉터리 구조
 
 ```
-include/picam_srf/  picam_base_hardware.hpp  picam_hardware.hpp  frame_encode.hpp  capture_math.hpp  nodes/picam_node.hpp
+include/picam_srf/  hardware/picam_base_hardware.hpp  hardware/picam_hardware.hpp  devices/sensor/picam_sensor.hpp  frame_encode.hpp  capture_math.hpp  nodes/picam_node.hpp
 src/                같은 짜임
 tests/              test_capture_math.cpp  test_frame_encode.cpp  test_picam_node.cpp  fake_picam.hpp  test_images.hpp
 simulator/                srf-simulator 용 시뮬 카메라 — "시뮬레이터" 참고

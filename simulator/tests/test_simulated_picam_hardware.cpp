@@ -1,4 +1,4 @@
-#include "picam_srf/simulator/simulated_picam_hardware.hpp"
+#include "picam_srf/simulator/hardware/simulated_picam_hardware.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,6 +16,7 @@
 
 #include "picam_srf/nodes/picam_node.hpp"
 #include "srf_engine/context.hpp"
+#include "srf_engine/device/device_manager.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/parameter_rpc.hpp"
 #include "srf_engine/time/simulated_time_source.hpp"
@@ -142,6 +143,7 @@ SRF_TEST(simulated_picam_runs_the_real_node_on_simulated_time) {
   SimulatedPicamHardware camera(options_of(Module::v2(), 160, 120));
   camera.attach(mount, nullptr, &world);
   picam_srf::PicamNode node(context, camera);
+  (void)context.devices().start();
   // 30 frames a simulated second, about as fast as real time
   const auto run_until = [&](const std::function<bool()>& ready) {
     for (int i = 0; i < 600; ++i) {

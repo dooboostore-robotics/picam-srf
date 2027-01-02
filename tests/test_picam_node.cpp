@@ -10,6 +10,7 @@
 #include "fake_picam.hpp"
 #include "picam_srf/nodes/picam_node.hpp"
 #include "srf_engine/context.hpp"
+#include "srf_engine/device/device_manager.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/parameter_rpc.hpp"
 #include "test_framework.hpp"
@@ -103,6 +104,7 @@ SRF_TEST(picam_node_publishes_jpeg_and_nothing_else_by_default) {
   Seen seen;
   const Watch watch(context, seen);
   picam_srf::PicamNode node(context, camera, "picam", {{"diagnostics_period", 0.05}});
+  (void)context.devices().start();
   const double before = context.now();
   const Scene scene(context, camera);
   CHECK(wait_for(seen, [&] { return seen.images.count("compressed") == 1 && seen.health == "ok" && seen.values.count("image_age") == 1; }));
@@ -127,6 +129,7 @@ SRF_TEST(picam_node_stamps_with_the_time_of_the_sensor) {
   Seen seen;
   const Watch watch(context, seen);
   picam_srf::PicamNode node(context, camera, "picam", {{"enable_raw", true}});
+  (void)context.devices().start();
   double taken = 0.0;
   CHECK(wait_for(seen, [&] {
     if (taken == 0.0 && camera.is_connected()) taken = context.now() - 0.123, camera.show(test_images::red_blue(48, 32, 16, taken));
@@ -147,6 +150,7 @@ SRF_TEST(picam_node_switches_topics_while_it_runs) {
   Seen seen;
   const Watch watch(context, seen);
   picam_srf::PicamNode node(context, camera, "picam", {{"diagnostics_period", 0.05}});
+  (void)context.devices().start();
   const Scene scene(context, camera);
   const auto quiet = [&seen](const std::string& topic) {  // nothing on it for 100 ms; what was on its way may still come before that
     for (int i = 0; i < 20; ++i) {
@@ -183,6 +187,7 @@ SRF_TEST(picam_node_drops_late_images) {
   Seen seen;
   const Watch watch(context, seen);
   picam_srf::PicamNode node(context, camera, "picam", {{"diagnostics_period", 0.05}});
+  (void)context.devices().start();
   Scene scene(context, camera);
   scene.age = 0.8;
   CHECK(wait_for(seen, [&] { return seen.health.find("older than 0.5 s") != std::string::npos && seen.values["late_frames"] != "0"; }));
@@ -199,6 +204,7 @@ SRF_TEST(picam_node_says_what_is_wrong_and_tries_again) {
   Seen seen;
   const Watch watch(context, seen);
   picam_srf::PicamNode node(context, camera, "picam", {{"diagnostics_period", 0.05}});
+  (void)context.devices().start();
   const Scene scene(context, camera);
   CHECK(wait_for(seen, [&] { return seen.health == "no camera found - check the ribbon cable" && seen.values["connected"] == "false"; }));
   camera.set_trouble("");
@@ -211,6 +217,7 @@ SRF_TEST(picam_node_opens_a_silent_camera_again) {
   Seen seen;
   const Watch watch(context, seen);
   picam_srf::PicamNode node(context, camera, "picam", {{"diagnostics_period", 0.05}, {"data_timeout", 0.3}});
+  (void)context.devices().start();
   Scene scene(context, camera);
   CHECK(wait_for(seen, [&] { return seen.health == "ok"; }));
   scene.dark = true;
@@ -233,6 +240,7 @@ SRF_TEST(picam_node_camera_name_prefixes_topics_and_frame) {  // two cameras on 
   srf_engine::Context context;
   const picam_srf::PicamNode front(context, front_camera, "picam_front", {{"camera_name", std::string("front")}});
   const picam_srf::PicamNode rear(context, rear_camera, "picam_rear", {{"camera_name", std::string("rear")}, {"compressed_topic", std::string("camera/color/image_raw")}});
+  (void)context.devices().start();
   CHECK_EQ(std::string("front/image_raw/compressed"), front.get_parameter_as<std::string>("compressed_topic"));
   CHECK_EQ(std::string("front/image_raw"), front.get_parameter_as<std::string>("raw_topic"));
   CHECK_EQ(std::string("front_optical_frame"), front.get_parameter_as<std::string>("frame_id"));

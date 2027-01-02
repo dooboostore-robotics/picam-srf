@@ -64,7 +64,8 @@ USB cameras are not supported.
 
 | Layer | Class | What it does |
 |---|---|---|
-| **Node** | `picam_srf::PicamNode` | **The one thing to create.** Opens the camera on its own thread (and again when it stops), encodes and publishes the pictures and its health. Configured through srf parameters. |
+| **Node** | `picam_srf::PicamNode` | **The one thing to create.** Opens the camera on its own thread (and again when it stops) and publishes its health. Configured through srf parameters. |
+| Sensor | `picam_srf::PicamSensor` | Made by the node: a `device::Sensor` in `context.devices()`. Takes the newest picture, encodes and publishes it, and never waits. |
 | Device | `picam_srf::PicamHardware` | The camera through libcamera. The Raspberry Pi's image processor scales and converts to RGB; nothing is copied unless the node asks for a frame. |
 | Device interface | `picam_srf::PicamBaseHardware` | What the node talks to. Implement it to plug in a stand-in. |
 | Simulator | `picam_srf::simulator::SimulatedPicamHardware` | A stand-in fed by srf-simulator, with the field of view of each module. See [Simulator](#simulator). |
@@ -78,7 +79,7 @@ The interface, node and helpers build without libcamera, so they build and test 
 flowchart LR
     C["camera module<br/>CSI"] --> L["libcamera<br/>size, RGB"]
     L --> D["PicamHardware<br/>newest frame"]
-    D --> N["PicamNode<br/>JPEG"]
+    D --> N["PicamSensor<br/>JPEG"]
     S["simulator"] -.-> N
     N -->|image_raw/compressed<br/>image_raw| V["viewer<br/>detector"]
     N -->|diagnostics| H["status panel"]
@@ -116,7 +117,7 @@ A Raspberry Pi 5 has two camera ports. Create a device and a node for each:
 
 ```cpp
 #include "picam_srf/nodes/picam_node.hpp"
-#include "picam_srf/picam_hardware.hpp"
+#include "picam_srf/hardware/picam_hardware.hpp"
 
 picam_srf::PicamHardware::Options left, right;
 right.camera = "1";
@@ -124,6 +125,7 @@ picam_srf::PicamNode left_camera(context, std::make_unique<picam_srf::PicamHardw
                                  {{"camera_name", std::string("left")}, {"diagnostics_name", std::string("Picam left")}});
 picam_srf::PicamNode right_camera(context, std::make_unique<picam_srf::PicamHardware>(right), "picam_right",
                                   {{"camera_name", std::string("right")}, {"diagnostics_name", std::string("Picam right")}});
+context.devices().start();  // once, after the last node: now the pictures are read
 ```
 
 The two are not synchronised. The order of the numbers is libcamera's; `camera` also takes the id that `rpicam-hello --list-cameras` shows, which stays the same.
@@ -231,10 +233,11 @@ Add the library to your build as in [Getting started › 7](#7-use-it-in-your-pr
 
 ```cpp
 #include "picam_srf/nodes/picam_node.hpp"
-#include "picam_srf/picam_hardware.hpp"
+#include "picam_srf/hardware/picam_hardware.hpp"
 
 picam_srf::PicamHardware::Options options;  // device defaults below
 picam_srf::PicamNode camera(context, std::make_unique<picam_srf::PicamHardware>(options));
+context.devices().start();  // once, after the last node (srf_engine/device/device_manager.hpp). stop() before the nodes go
 ```
 
 | Node parameter | Default | Meaning |
@@ -242,6 +245,7 @@ picam_srf::PicamNode camera(context, std::make_unique<picam_srf::PicamHardware>(
 | `enable_compressed` | `true` | Publish the JPEG images. Changeable at run time |
 | `enable_raw` | `false` | Publish the uncompressed images. Changeable at run time |
 | `jpeg_quality` | `70` | 1 to 100. Changeable at run time |
+| `period` | `0.01` s | How often the sensor loop looks for a new picture. Changeable at run time |
 | `camera_name` | `camera` | Prefix of the three names below (read-only) |
 | `compressed_topic` / `raw_topic` | `<camera_name>/image_raw/compressed` / `<camera_name>/image_raw` | Topic names; given explicitly they win (read-only) |
 | `frame_id` | `<camera_name>_optical_frame` | Frame of the lens: z forward, x right, y down (read-only) |
@@ -343,13 +347,14 @@ target_link_libraries(my_simulator PRIVATE picam_srf::simulator)
 
 ```cpp
 #include "picam_srf/nodes/picam_node.hpp"
-#include "picam_srf/simulator/simulated_picam_hardware.hpp"
+#include "picam_srf/simulator/hardware/simulated_picam_hardware.hpp"
 
 picam_srf::simulator::SimulatedPicamOptions options;
 options.module = picam_srf::simulator::Module::v2();
 options.urdf_path = "robot.urdf";  // must have the link camera_optical_frame, or set options.link
 picam_srf::simulator::SimulatedPicamHardware sim_camera(options);  // attach it with simulator.add_plugin(...), or attach() to a CameraMount
 picam_srf::PicamNode camera(context, sim_camera);
+context.devices().start();
 ```
 
 | Module | Horizontal field of view of the whole sensor | Source |
@@ -386,7 +391,7 @@ Not measured yet: processor load, latency and the frame rate reached, on any Ras
 ## Layout
 
 ```
-include/picam_srf/  picam_base_hardware.hpp  picam_hardware.hpp  frame_encode.hpp  capture_math.hpp  nodes/picam_node.hpp
+include/picam_srf/  hardware/picam_base_hardware.hpp  hardware/picam_hardware.hpp  devices/sensor/picam_sensor.hpp  frame_encode.hpp  capture_math.hpp  nodes/picam_node.hpp
 src/                the same
 tests/              test_capture_math.cpp  test_frame_encode.cpp  test_picam_node.cpp  fake_picam.hpp  test_images.hpp
 simulator/                simulated camera for srf-simulator — see "Simulator"

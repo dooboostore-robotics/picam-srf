@@ -36,6 +36,7 @@ PicamWebPlugin::PicamWebPlugin(const std::string& status_name, const std::string
 
 void PicamWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   host.add_www(PICAM_SRF_VIZ_WEB_WWW);
+  host.add_lang(PICAM_SRF_LANG);
 }
 
 void register_web_plugin(srf_viz::web::VizWebPluginRegistry& registry, std::string status_name, std::string node, std::string image_topic) {

@@ -2,7 +2,7 @@ English · [한국어](architecture_KO.md)
 
 # Architecture
 
-> **Summary**: `PicamNode` runs one Raspberry Pi camera on one thread of its own: it opens the camera, waits for the newest frame, encodes it and publishes it. When no frame comes for 3 s it opens the camera again. Topics and parameters are in the [README](../README.md).
+> **Summary**: `PicamNode` opens one Raspberry Pi camera, on a thread of its own, and opens it again when no frame comes for 3 s. Its `PicamSensor` takes the newest frame in the sensor loop of the app, encodes and publishes it. Topics and parameters are in the [README](../README.md).
 
 ## Parts
 
@@ -15,9 +15,11 @@ flowchart LR
         DEV["newest frame,<br/>time of the sensor"]
     end
     subgraph N["PicamNode"]
-        RUN["camera thread"] --> ENC["encode JPEG"]
+        RUN["PicamSensor<br/>sensor loop"] --> ENC["encode JPEG"]
+        OPEN["camera thread"]
         TIM["diagnostics<br/>timer"]
     end
+    OPEN -- "open, close" --> DEV
     DEV --> RUN
     ENC --> OUT["image topics"]
     TIM --> DIA["diagnostics"]
@@ -25,7 +27,8 @@ flowchart LR
 
 | Part | Code | What it does |
 |---|---|---|
-| node | `PicamNode` | Parameters, the camera thread, publishing, `diagnostics` |
+| node | `PicamNode` | Parameters, the camera thread, `diagnostics` |
+| sensor | `PicamSensor` | Takes an image, encodes and publishes it. One lock for taking, opening and closing |
 | interface | `PicamBaseHardware` | What the node talks to: `connect`, `wait_image`, `stats` |
 | device | `PicamHardware` | libcamera: chooses the sensor mode, sets the frame rate and exposure, maps the image memory |
 | stand-in | `picam_srf::simulator::SimulatedPicamHardware` | The same interface, drawn by srf-simulator |
@@ -35,7 +38,8 @@ flowchart LR
 
 | Thread | Runs | Notes |
 |---|---|---|
-| camera thread | `PicamNode::run` | One per node. Opens the camera, waits at most 0.1 s for a frame, encodes and publishes it. The destructor ends and joins it first |
+| camera thread | `PicamNode::run` | One per node. Opens the camera, looks 20 times a second whether frames come, and opens it again when none do. `cleanup` ends and joins it first. Not in the sensor loop, because opening takes long and the lidar and the IMU are read there |
+| sensor loop | `PicamSensor::read` | One for all sensors of the app (`context.devices()`), every `period`. Encodes and publishes a new frame and never waits for one |
 | libcamera's own | `PicamHardware::Impl::completed`, `lost` | Keeps the newest frame and gives the one before back to the camera; nothing is copied here |
 | node callbacks | the strand of the node | The diagnostics timer and parameter changes |
 | drawing | `SimulatedPicamHardware::draw` | Only with the simulated camera |
@@ -51,18 +55,19 @@ sequenceDiagram
     participant C as libcamera
     participant D as PicamHardware
     participant N as PicamNode
+    participant S as PicamSensor
     participant V as viewer
     N->>D: connect()
     D->>C: open, sensor mode, start
     loop every frame
         C->>D: frame with the sensor's time
         Note over D: keeps only the newest
-        N->>D: wait_image(0.1 s)
-        D->>N: copy of the frame
+        S->>D: wait_image(0)
+        D->>S: copy of the frame
         alt older than 0.5 s
-            Note over N: dropped, late_frames + 1
+            Note over S: dropped, late_frames + 1
         else
-            N->>V: JPEG and/or rgb8, that time
+            S->>V: JPEG and/or rgb8, that time
         end
     end
     C--xD: no more frames

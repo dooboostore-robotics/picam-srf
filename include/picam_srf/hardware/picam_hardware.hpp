@@ -4,7 +4,7 @@
 #include <optional>
 #include <string>
 
-#include "picam_srf/picam_base_hardware.hpp"
+#include "picam_srf/hardware/picam_base_hardware.hpp"
 
 namespace picam_srf {
 

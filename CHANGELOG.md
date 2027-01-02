@@ -11,6 +11,9 @@ Not yet tried with a real Raspberry Pi: tested against a stand-in camera and lib
 
 ### Changed
 
+- **Breaking**: the camera is read by a `device::Sensor` (`PicamSensor`, `picam_srf/devices/sensor/picam_sensor.hpp`) in the sensor loop, as the other drivers do. `PicamNode` only opens it, still on a thread of its own. An app has to call `context.devices().start()` or no image comes. New parameter `period` (0.01 s).
+- **Breaking**: the headers are in the folders that all drivers have: `picam_base_hardware.hpp`, `picam_hardware.hpp` are in `picam_srf/hardware/`. The stand-in of the simulator is in `picam_srf/simulator/hardware/`. Classes are unchanged.
+- The texts of the viewer plugins are in `configs/lang/` (were in `artifacts/lang/`). A plugin gives the folder to the viewer (`add_lang` of srf-viz), so they are read at start and not built in.
 - Terminal: the tab calls through `ServiceService` (needs the srf-viz with `core/services/`).
 - Web: the panel and the tab are classes, one a file, given as `export default` (`SrfViz.PluginDefinition` of srf-viz); the elements are `<picam-srf-panel>` and `<picam-srf-view>`. They look and work as before.
 - `PicamNode` is a `LifecycleNode` (srf-engine): active with the first image, inactive while there is no connection, and it can be switched off with `picam/change_state`. It starts by itself as before.

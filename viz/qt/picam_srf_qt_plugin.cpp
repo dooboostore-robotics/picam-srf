@@ -168,6 +168,7 @@ void PicamQtPlugin::set_quality(int value) {
 }
 
 void PicamQtPlugin::initialize(srf_viz::qt::VizHost& host) {
+  host.add_lang(PICAM_SRF_LANG);
   host_ = &host;
   host.model().node().subscribe<srf_engine::msgs::DiagnosticArray>(
       "diagnostics",

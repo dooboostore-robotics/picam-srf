@@ -2,7 +2,7 @@
 
 # 구조
 
-> **요약**: `PicamNode` 는 라즈베리파이 카메라 하나를 자기 스레드 하나로 돌린다. 카메라를 열고, 가장 새 프레임을 기다려, 인코딩해서 낸다. 3 초 동안 프레임이 안 오면 카메라를 다시 연다. 토픽과 파라미터는 [README](../README_KO.md) 에 있다.
+> **요약**: `PicamNode` 는 라즈베리파이 카메라 하나를 자기 스레드에서 열고, 3 초 동안 프레임이 안 오면 다시 연다. 그 안의 `PicamSensor` 가 앱의 센서 루프에서 가장 새 프레임을 가져와 인코딩해서 낸다. 토픽과 파라미터는 [README](../README_KO.md) 에 있다.
 
 ## 부분
 
@@ -15,9 +15,11 @@ flowchart LR
         DEV["가장 새 프레임,<br/>센서의 시각"]
     end
     subgraph N["PicamNode"]
-        RUN["카메라 스레드"] --> ENC["JPEG 인코딩"]
+        RUN["PicamSensor<br/>센서 루프"] --> ENC["JPEG 인코딩"]
+        OPEN["카메라 스레드"]
         TIM["진단<br/>타이머"]
     end
+    OPEN -- "열기, 닫기" --> DEV
     DEV --> RUN
     ENC --> OUT["영상 토픽"]
     TIM --> DIA["diagnostics"]
@@ -25,7 +27,8 @@ flowchart LR
 
 | 부분 | 코드 | 하는 일 |
 |---|---|---|
-| 노드 | `PicamNode` | 파라미터, 카메라 스레드, 내기, `diagnostics` |
+| 노드 | `PicamNode` | 파라미터, 카메라 스레드, `diagnostics` |
+| 센서 | `PicamSensor` | 영상을 가져와 인코딩해서 낸다. 가져오기 · 열기 · 닫기를 잠금 하나로 막는다 |
 | 인터페이스 | `PicamBaseHardware` | 노드가 말을 거는 상대: `connect`, `wait_image`, `stats` |
 | 장치 | `PicamHardware` | libcamera: 센서 모드를 고르고, 프레임 속도와 노출을 정하고, 영상 메모리를 잇는다 |
 | 대역 | `picam_srf::simulator::SimulatedPicamHardware` | 같은 인터페이스. srf-simulator 가 그린다 |
@@ -35,7 +38,8 @@ flowchart LR
 
 | 스레드 | 도는 것 | 참고 |
 |---|---|---|
-| 카메라 스레드 | `PicamNode::run` | 노드마다 하나. 카메라를 열고, 프레임을 최대 0.1 초 기다려, 인코딩해서 낸다. 소멸자가 가장 먼저 이 스레드를 끝내고 기다린다 |
+| 카메라 스레드 | `PicamNode::run` | 노드마다 하나. 카메라를 열고, 1 초에 20 번 프레임이 오는지 보고, 안 오면 다시 연다. `cleanup` 이 가장 먼저 이 스레드를 끝내고 기다린다. 여는 데 오래 걸려서 라이다와 IMU 를 읽는 센서 루프에 넣지 않는다 |
+| 센서 루프 | `PicamSensor::read` | 앱의 모든 센서에 하나 (`context.devices()`), `period` 마다. 새 프레임을 인코딩해서 내고, 프레임을 기다리지 않는다 |
 | libcamera 의 것 | `PicamHardware::Impl::completed`, `lost` | 가장 새 프레임을 갖고, 앞의 것은 카메라에 돌려준다. 여기서는 아무것도 복사하지 않는다 |
 | 노드 콜백 | 노드의 strand | 진단 타이머와 파라미터 바꾸기 |
 | 그리기 | `SimulatedPicamHardware::draw` | 시뮬 카메라일 때만 |
@@ -51,18 +55,19 @@ sequenceDiagram
     participant C as libcamera
     participant D as PicamHardware
     participant N as PicamNode
+    participant S as PicamSensor
     participant V as 뷰어
     N->>D: connect()
     D->>C: 열기, 센서 모드, 시작
     loop 프레임마다
         C->>D: 센서의 시각이 든 프레임
         Note over D: 가장 새것만 갖는다
-        N->>D: wait_image(0.1 s)
-        D->>N: 프레임의 사본
+        S->>D: wait_image(0)
+        D->>S: 프레임의 사본
         alt 0.5 초보다 오래됨
-            Note over N: 버린다, late_frames + 1
+            Note over S: 버린다, late_frames + 1
         else
-            N->>V: JPEG 나 rgb8 (또는 둘 다), 그 시각으로
+            S->>V: JPEG 나 rgb8 (또는 둘 다), 그 시각으로
         end
     end
     C--xD: 프레임이 더 안 옴

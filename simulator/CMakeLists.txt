@@ -3,7 +3,7 @@
 #   add_subdirectory(<picam-srf>/simulator ${CMAKE_CURRENT_BINARY_DIR}/picam_srf_simulator)
 # Adding it twice is safe.
 if(TARGET srf_simulator::render AND TARGET picam_srf::picam_srf AND NOT TARGET picam_srf_simulator)
-  add_library(picam_srf_simulator STATIC src/simulated_picam_hardware.cpp)
+  add_library(picam_srf_simulator STATIC src/hardware/simulated_picam_hardware.cpp)
   add_library(picam_srf::simulator ALIAS picam_srf_simulator)
   target_include_directories(picam_srf_simulator PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
   target_link_libraries(picam_srf_simulator PUBLIC picam_srf::picam_srf srf_simulator::srf_simulator srf_simulator::render)

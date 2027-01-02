@@ -1,4 +1,4 @@
-#include "picam_srf/picam_hardware.hpp"
+#include "picam_srf/hardware/picam_hardware.hpp"
 
 #include <libcamera/libcamera.h>
 #include <sys/mman.h>

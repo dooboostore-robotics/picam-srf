@@ -7,6 +7,7 @@
 #include "fake_picam.hpp"
 #include "picam_srf/nodes/picam_node.hpp"
 #include "srf_engine/context.hpp"
+#include "srf_engine/device/device_manager.hpp"
 #include "srf_engine/msgs.hpp"
 #include "test_framework.hpp"
 #include "test_images.hpp"
@@ -43,6 +44,7 @@ SRF_TEST(picam_node_is_active_while_images_come) {
   };
   {
     picam_srf::PicamNode node(context, camera);
+    (void)context.devices().start();
     CHECK_EQ(std::string("inactive"), node.get_current_state().label);
     CHECK(eventually([&] { return camera.connects() > 0; }));
     camera.set_trouble("");

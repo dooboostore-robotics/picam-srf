@@ -15,7 +15,7 @@
 #include <thread>
 #include <vector>
 
-#include "picam_srf/picam_base_hardware.hpp"
+#include "picam_srf/hardware/picam_base_hardware.hpp"
 #include "srf_simulator/mounts/camera_mount.hpp"
 #include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_simulator/render/scene_source.hpp"
